@@ -1,46 +1,60 @@
-import { Injectable, inject } from '@angular/core';
+import { Injectable, inject, signal, computed } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, map, switchMap, tap } from 'rxjs';
 
-export interface LoginCredentials {
-  username: string;
-  password: string;
-}
+import { AuthUser, LoginCredentials, LoginResponse } from './auth.models';
 
-interface LoginResponse {
-  access: string;
-}
+export type { LoginCredentials } from './auth.models';
+
+const AUTH_URL = '/api/v1/auth';
 
 @Injectable({
   providedIn: 'root',
 })
 export class AuthService {
   private readonly http = inject(HttpClient);
-  private accessToken: string | null = null;
+
+  private readonly accessToken = signal<string | null>(null);
+  private readonly currentUser = signal<AuthUser | null>(null);
+
+  readonly user = this.currentUser.asReadonly();
+
+  readonly isAuthenticated = computed(
+    () => this.accessToken() !== null && this.currentUser() !== null,
+  );
 
   login(credentials: LoginCredentials): Observable<void> {
-    return this.http
-      .get<void>('/api/v1/auth/csrf/', {
-        withCredentials: true,
-      })
-      .pipe(
-        switchMap(() =>
-          this.http.post<LoginResponse>('/api/v1/auth/login/', credentials, {
-            withCredentials: true,
-          }),
-        ),
-        tap((response) => {
-          this.accessToken = response.access;
-        }),
-        map(() => undefined),
-      );
+    return this.prepareCsrf().pipe(
+      switchMap(() =>
+        this.http.post<LoginResponse>(`${AUTH_URL}/login/`, credentials, { withCredentials: true }),
+      ),
+      tap((response) => {
+        this.accessToken.set(response.access);
+        this.currentUser.set(response.user);
+      }),
+      map(() => undefined),
+    );
+  }
+
+  logout(): Observable<void> {
+    return this.prepareCsrf().pipe(
+      switchMap(() => this.http.post<void>(`${AUTH_URL}/logout/`, null, { withCredentials: true })),
+      tap(() => this.clearSession()),
+    );
   }
 
   getAccessToken(): string | null {
-    return this.accessToken;
+    return this.accessToken();
   }
 
   clearSession(): void {
-    this.accessToken = null;
+    this.accessToken.set(null);
+    this.currentUser.set(null);
+  }
+
+  private prepareCsrf(): Observable<void> {
+    return this.http
+      .get<{ csrf_token: string }>(`${AUTH_URL}/csrf/`, { withCredentials: true })
+      .pipe(map(() => undefined));
   }
 }

@@ -18,11 +18,48 @@
   </nav>
 
   <div class="sidebar-footer">
-    <span class="user-avatar" aria-hidden="true">U</span>
+    <div class="session-profile">
+      <span class="user-avatar" aria-hidden="true">
+        {{ initials() }}
+      </span>
 
-    <div class="user-info">
-      <span class="user-name">Usuario</span>
-      <span class="user-role">Perfil pendiente</span>
+      <div class="user-info">
+        <span class="user-name">
+          {{ user()?.name || 'Usuario' }}
+        </span>
+
+        <span class="user-role">
+          {{ roleLabel() }}
+        </span>
+      </div>
     </div>
+
+    <button class="logout-button" type="button" (click)="logout()" [disabled]="isLoggingOut()">
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M10 17l5-5-5-5" />
+        <path d="M15 12H3" />
+        <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" />
+      </svg>
+
+      @if (isLoggingOut()) {
+        <span>Cerrando sesión...</span>
+      } @else {
+        <span>Cerrar sesión</span>
+      }
+    </button>
+
+    @if (logoutError()) {
+      <small class="logout-error" role="alert">
+        {{ logoutError() }}
+      </small>
+    }
   </div>
 </aside>

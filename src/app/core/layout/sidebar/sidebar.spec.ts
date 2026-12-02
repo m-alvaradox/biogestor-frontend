@@ -1,14 +1,38 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
+import { signal } from '@angular/core';
+import { of, Subject, throwError } from 'rxjs';
 
 import { Sidebar } from './sidebar';
+import { AuthService } from '../../auth/auth.service';
+import { AuthUser } from '../../auth/auth.models';
 
 describe('Sidebar', () => {
   let component: Sidebar;
   let fixture: ComponentFixture<Sidebar>;
   let router: Router;
 
+  const mockUser: AuthUser = {
+    id: 5,
+    name: 'Ana Lima',
+    email: 'ana.lima@example.com',
+    role: 'administrator',
+    dept: 'Investigación',
+  };
+
+  const user = signal<AuthUser | null>(mockUser);
+
+  const authServiceMock = {
+    user: user.asReadonly(),
+    logout: vi.fn(),
+  };
+
   beforeEach(async () => {
+    user.set(mockUser);
+
+    authServiceMock.logout.mockReset();
+    authServiceMock.logout.mockReturnValue(of(undefined));
+
     await TestBed.configureTestingModule({
       imports: [Sidebar],
       providers: [
@@ -18,6 +42,10 @@ describe('Sidebar', () => {
             component: Sidebar,
           },
         ]),
+        {
+          provide: AuthService,
+          useValue: authServiceMock,
+        },
       ],
     }).compileComponents();
 
@@ -76,5 +104,97 @@ describe('Sidebar', () => {
     const dashboardLink: HTMLAnchorElement = fixture.nativeElement.querySelector('nav a');
 
     expect(dashboardLink.classList.contains('active')).toBe(true);
+  });
+
+  it('debe mostrar el nombre del usuario autenticado', () => {
+    const name = fixture.nativeElement.querySelector('.user-name');
+
+    expect(name.textContent.trim()).toBe('Ana Lima');
+  });
+
+  it('debe mostrar las iniciales del usuario', () => {
+    expect(component.initials()).toBe('AL');
+  });
+
+  it('debe mostrar el rol Administrador', () => {
+    expect(component.roleLabel()).toBe('Administrador');
+  });
+
+  it('debe mostrar valores por defecto sin usuario', () => {
+    user.set(null);
+    fixture.detectChanges();
+
+    expect(component.initials()).toBe('U');
+    expect(component.roleLabel()).toBe('Sin perfil');
+
+    const name = fixture.nativeElement.querySelector('.user-name');
+
+    expect(name.textContent.trim()).toBe('Usuario');
+  });
+
+  it('debe conservar un rol diferente de administrador', () => {
+    user.set({
+      ...mockUser,
+      role: 'researcher',
+    });
+
+    expect(component.roleLabel()).toBe('researcher');
+  });
+
+  it('debe cerrar sesión y redirigir al login', () => {
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+    const button: HTMLButtonElement = fixture.nativeElement.querySelector('.logout-button');
+
+    button.click();
+
+    expect(authServiceMock.logout).toHaveBeenCalledOnce();
+
+    expect(navigate).toHaveBeenCalledWith(['/login'], { replaceUrl: true });
+
+    expect(component.isLoggingOut()).toBe(false);
+  });
+
+  it('debe evitar solicitudes simultáneas de logout', () => {
+    const pending = new Subject<void>();
+
+    authServiceMock.logout.mockReturnValue(pending.asObservable());
+
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+    component.logout();
+    component.logout();
+
+    fixture.detectChanges();
+
+    const button: HTMLButtonElement = fixture.nativeElement.querySelector('.logout-button');
+
+    expect(component.isLoggingOut()).toBe(true);
+    expect(button.disabled).toBe(true);
+    expect(authServiceMock.logout).toHaveBeenCalledOnce();
+
+    pending.next(undefined);
+    pending.complete();
+
+    expect(component.isLoggingOut()).toBe(false);
+    expect(navigate).toHaveBeenCalledOnce();
+  });
+
+  it('debe mostrar un error si falla el cierre de sesión', () => {
+    authServiceMock.logout.mockReturnValue(throwError(() => new Error('Error de conexión')));
+
+    const navigate = vi.spyOn(router, 'navigate');
+
+    component.logout();
+    fixture.detectChanges();
+
+    expect(component.logoutError()).toBe('No se pudo cerrar la sesión. Inténtalo nuevamente.');
+
+    expect(component.isLoggingOut()).toBe(false);
+    expect(navigate).not.toHaveBeenCalled();
+
+    const error = fixture.nativeElement.querySelector('.logout-error');
+
+    expect(error.textContent).toContain('No se pudo cerrar la sesión');
   });
 });

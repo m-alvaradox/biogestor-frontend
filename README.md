@@ -1,20 +1,25 @@
 # BioGestor Frontend
 
-Frontend de BioGestor para gestionar datos y recursos de aprendizaje automático destinados a investigación acuícola.
+Frontend de BioGestor para gestionar datasets y recursos destinados a la investigación acuícola.
 
 ## Tecnologías
 
-- Angular 22.2.
-- Componentes standalone.
-- Angular Router.
-- SCSS.
+- Angular 22.2
+- Componentes standalone
+- Angular Router
+- Angular Reactive Forms
+- RxJS
+- SCSS
+- Vitest y Angular Unit Test Builder
 
 ## Requisitos
 
-- Node.js 24.15 o superior (Angular 22 también admite Node ^22.22.3 o >=26) y npm.
-- Git.
+- Node.js `^22.22.3`, `^24.15.0` o `>=26.0.0`
+- npm `11.16.0` recomendado
+- Git
+- Backend de BioGestor disponible en `http://localhost:8080`
 
-Las versiones de las dependencias están definidas en `package.json` y `package-lock.json`.
+Las versiones exactas de las dependencias están fijadas en `package.json` y `package-lock.json`.
 
 ## Instalación
 
@@ -30,89 +35,163 @@ npm ci
 npm start
 ```
 
-Abre http://localhost:4200 en el navegador. La aplicación se actualiza al guardar cambios en el código.
+Abre `http://localhost:4200`. El servidor de desarrollo observa los cambios y actualiza la aplicación automáticamente.
+
+El archivo `proxy.conf.json` redirige las solicitudes `/api/**` al backend en `http://localhost:8080`.
 
 ## Rutas disponibles
 
 | Ruta                                                                                 | Pantalla                                                          |
 | ------------------------------------------------------------------------------------ | ----------------------------------------------------------------- |
 | `/login`                                                                             | Inicio de sesión                                                  |
-| `/dashboard`                                                                         | Panel principal con indicadores de demostración                   |
-| `/datasets`                                                                          | Catálogo de datasets conectado a la API                           |
+| `/dashboard`                                                                         | Panel principal                                                   |
+| `/datasets`                                                                          | Catálogo de datasets                                              |
+| `/datasets/new`                                                                      | Registro de un dataset                                            |
 | `/datasets/:id`                                                                      | Detalle de un dataset                                             |
+| `/datasets/:id/edit`                                                                 | Edición de un dataset                                             |
 | `/integrations`                                                                      | Prueba de integración del Sprint 0 (`/integration` redirige aquí) |
-| `/models`, `/model-versions`, `/experiments`, `/observations`, `/users`, `/settings` | Módulos pendientes, con una pantalla provisional                  |
+| `/models`, `/model-versions`, `/experiments`, `/observations`, `/users`, `/settings` | Módulos provisionales                                             |
 
-La ruta raíz `/` redirige a `/dashboard`. Las rutas desconocidas también redirigen al Dashboard.
-
-El frontend prepara el inicio de sesión con `GET /api/v1/auth/csrf/` y envía las credenciales a `POST /api/v1/auth/login/`. Estos endpoints aún no existen en el backend (pendiente S2-07), así que el inicio de sesión todavía no puede completarse de extremo a extremo. Cuando el backend los implemente, el token de acceso recibido se conservará solo en memoria; los indicadores del Dashboard siguen utilizando datos de ejemplo.
+La ruta `/` redirige a `/dashboard`. Las rutas desconocidas también redirigen al dashboard.
 
 ## Conexión con el backend
 
-`npm start` usa `proxy.conf.json`, que reenvía las peticiones a `/api/**` hacia el backend en http://localhost:8080. El inicio de sesión y las pantallas de Datasets e Integración necesitan el backend activo.
+Las funcionalidades que dependen de Django requieren el backend activo en el puerto `8080`.
+
+El frontend utiliza los siguientes endpoints principales:
+
+| Método   | Endpoint                | Uso                              |
+| -------- | ----------------------- | -------------------------------- |
+| `GET`    | `/api/v1/auth/csrf/`    | Inicializa la protección CSRF    |
+| `POST`   | `/api/v1/auth/login/`   | Inicia sesión                    |
+| `POST`   | `/api/v1/auth/logout/`  | Cierra sesión                    |
+| `GET`    | `/api/v1/datasets/`     | Lista datasets                   |
+| `POST`   | `/api/v1/datasets/`     | Crea un dataset                  |
+| `GET`    | `/api/v1/datasets/:id/` | Obtiene un dataset               |
+| `PATCH`  | `/api/v1/datasets/:id/` | Actualiza un dataset             |
+| `DELETE` | `/api/v1/datasets/:id/` | Elimina un dataset               |
+| `GET`    | `/api/v1/users/`        | Lista investigadores disponibles |
+
+## Autenticación
+
+BioGestor utiliza autenticación propia mediante JWT con Django REST Framework y Simple JWT.
+
+### Inicio de sesión
+
+1. Angular solicita `GET /api/v1/auth/csrf/`.
+2. El usuario introduce nombre de usuario y contraseña.
+3. Angular envía las credenciales a `POST /api/v1/auth/login/`.
+4. Django devuelve el access token y los datos del usuario.
+5. Angular conserva el access token y el usuario solamente en memoria.
+6. El interceptor HTTP incorpora el access token a las solicitudes protegidas.
+
+### Cierre de sesión
+
+El menú lateral permite cerrar sesión.
+
+Angular solicita primero protección CSRF y después realiza `POST /api/v1/auth/logout/`. Si Django revoca correctamente la sesión, el frontend elimina el estado de autenticación y redirige a `/login`.
+
+### Consideraciones de seguridad
+
+- Los tokens no se guardan en `localStorage` ni `sessionStorage`.
+- El access token se conserva únicamente en memoria.
+- El refresh token se gestiona mediante una cookie HttpOnly.
+- La protección CSRF utiliza la cookie `XSRF-TOKEN` y la cabecera `X-XSRF-TOKEN`.
+- El interceptor agrega `Authorization: Bearer <token>` solo a solicitudes protegidas de `/api/v1/`.
+- Las solicitudes públicas de autenticación no reciben el access token.
+
+La renovación automática del access token, la restauración de sesión al recargar y los guards de ruta son funcionalidades pendientes.
 
 ## Catálogo de datasets
 
-La pantalla `/datasets` consulta `GET /api/v1/datasets/` mediante `DatasetService.list()` y muestra la primera página de resultados (10 datasets).
+La página `/datasets` obtiene `GET /api/v1/datasets/` con `DatasetService.list()` y muestra la primera página devuelta por la API.
 
-- Columnas: Nombre, Tipo, Investigador, Fecha de registro, Estado y Acciones.
-- Tipo y estado se muestran en español como badges. Si el estado es `null` o vacío, se muestra "Sin estado". La columna Investigador muestra el nombre del responsable o "—" si no tiene.
-- Estados de la pantalla: cargando, error con botón "Reintentar", vacío ("No hay datasets registrados") y tabla con datos.
-- La columna Acciones muestra "Ver", "Editar" y "Eliminar" en cada fila. "Ver" abre el detalle del dataset; "Editar" y "Eliminar" están deshabilitados.
-- La búsqueda, los filtros por tipo y estado, el orden y la paginación todavía no están conectados.
+- Muestra nombre, tipo, investigador, fecha de registro y estado.
+- Los tipos y estados se presentan en español mediante badges.
+- Un estado vacío se muestra como “Sin estado”.
+- Un dataset sin investigador muestra “—”.
+- Permite ver, editar y eliminar un dataset.
+- Incluye estados de carga, error con reintento y catálogo vacío.
+
+La búsqueda, los filtros, el orden y la paginación todavía no están conectados.
+
+## Registro y edición de datasets
+
+Las rutas `/datasets/new` y `/datasets/:id/edit` usan `DatasetForm` y Reactive Forms.
+
+- Permite registrar o modificar información básica y metadatos.
+- Carga la lista de investigadores activos mediante `/api/v1/users/`.
+- Genera campos específicos según el tipo de dataset.
+- Permite agregar campos adicionales como pares clave/valor.
+- Permite definir ubicación S3, formato, tamaño y cantidad de archivos.
+- Valida campos obligatorios, longitudes, fechas futuras y valores numéricos negativos.
+- Muestra errores de validación devueltos por la API.
+- Crea con `POST /api/v1/datasets/` y actualiza con `PATCH /api/v1/datasets/:id/`.
+
+Después de crear o actualizar, el usuario es redirigido al detalle del dataset.
 
 ## Detalle de dataset
 
-La pantalla `/datasets/:id` consulta `GET /api/v1/datasets/:id/` mediante `DatasetService.get(id)`.
+La página `/datasets/:id` obtiene `GET /api/v1/datasets/:id/`.
 
-- Encabezado: nombre, badges de tipo y estado, investigador y fecha de registro. "Editar" y "Eliminar" están deshabilitados.
-- Metadatos: especie, granja, piscina, fecha de captura y los campos de `type_metadata` como pares clave/valor.
-- Almacenamiento: ubicación (`s3_uri`), formato, tamaño (formateado desde bytes) y cantidad de archivos.
-- Estados de la pantalla: cargando, "No encontrado" (si la API responde 404 o el id no es un número), error con botón "Reintentar" y detalle con datos.
-- Los campos sin valor (`null` o texto vacío) se muestran como "—". Un 0 se muestra como 0.
+- Muestra nombre, tipo, estado, investigador y fecha de registro.
+- Muestra especie, granja, piscina, fecha de captura y metadatos específicos.
+- Muestra ubicación S3, formato, tamaño formateado y cantidad de archivos.
+- Permite editar y eliminar el dataset.
+- Incluye estados de carga, no encontrado, error con reintento y detalle.
+- Los valores `null` o vacíos se muestran como “—”; un valor numérico `0` se conserva.
 
-## Estructura
+## Eliminación de datasets
+
+La lista y el detalle muestran un diálogo de confirmación antes de eliminar.
+
+- La operación usa `DELETE /api/v1/datasets/:id/`.
+- Se muestra el nombre del dataset eliminado al completar la operación.
+- Los errores 404, 400, 403 y 409 presentan mensajes específicos cuando corresponda.
+- La tabla actualiza su lista local después de una eliminación correcta.
+
+## Prueba de integración Sprint 0
+
+La ruta `/integrations` permite verificar la comunicación con el backend mediante la pantalla de integración del Sprint 0.
+
+El procedimiento detallado está disponible en [docs/integracion-sprint-0.md](docs/integracion-sprint-0.md).
+
+## Estructura del proyecto
 
 ```text
 src/app/
 ├── core/
+│   ├── auth/
 │   └── layout/
 │       ├── app-layout/
 │       ├── sidebar/
 │       └── navbar/
 ├── shared/
-│   ├── pages/
-│   │   └── module-placeholder/
-│   ├── pipes/
-│   │   └── file-size/
+│   ├── pages/module-placeholder/
+│   ├── pipes/file-size/
 │   └── ui/
 │       ├── badge/
+│       ├── confirm-dialog/
 │       └── stat-card/
 ├── features/
-│   ├── auth/
-│   │   └── pages/login/
-│   ├── dashboard/
-│   │   └── pages/dashboard/
+│   ├── auth/pages/login/
+│   ├── dashboard/pages/dashboard/
 │   ├── datasets/
 │   │   ├── components/
 │   │   ├── models/
 │   │   ├── pages/dataset-list/
 │   │   ├── pages/dataset-detail/
+│   │   ├── pages/dataset-form/
 │   │   └── services/
+│   ├── users/services/
 │   └── integration/
 ├── app.config.ts
 └── app.routes.ts
 ```
 
-- `core`: layout principal y elementos de navegación.
-- `shared`: componentes, pipes y pantallas reutilizables.
-- `features`: pantallas organizadas por funcionalidad.
+`src/styles.scss` define variables CSS para la paleta de colores, radios, tipografía y ancho máximo de página. Los componentes reutilizan las clases globales `.page-header`, `.card`, `.btn-primary`, `.btn-secondary` y `.btn-danger`.
 
-`src/styles.scss` define en `:root` la paleta de colores, los radios de borde y el ancho máximo de página como variables CSS (`--color-*`, `--radius-*`, `--page-max-width`). Los `.scss` de los componentes usan `var(--…)` en lugar de valores fijos.
-
-Además, `src/styles.scss` define clases globales para los elementos que se repiten entre pantallas: `.page-header` (título `h1` y descripción), `.card` (borde, radio y fondo de tarjeta) y los botones `.btn-primary`, `.btn-secondary` y `.btn-danger`. Cada componente agrega a esas clases solo su distribución propia (por ejemplo, el `padding` de cada tarjeta).
-
-Las fuentes son las del prototipo y se sirven desde el propio proyecto, sin peticiones a terceros: Plus Jakarta Sans para el texto (`--font-family-base`) y JetBrains Mono para `code` (`--font-family-mono`). Los archivos `.woff2` (subconjunto latino) y sus licencias SIL Open Font License están en `public/fonts/` y se declaran con `@font-face` en `src/styles.scss`.
+Las fuentes Plus Jakarta Sans y JetBrains Mono se sirven localmente desde `public/fonts/` sin solicitudes a terceros.
 
 ## Compilación
 
@@ -120,26 +199,48 @@ Las fuentes son las del prototipo y se sirven desde el propio proyecto, sin peti
 npm run build
 ```
 
-Genera la aplicación en `dist/`.
+Genera la aplicación de producción en `dist/biogestor-frontend/`.
 
-## Pruebas
+## Pruebas y calidad
+
+Ejecuta el conjunto completo de pruebas unitarias con cobertura:
 
 ```bash
 npm test
 ```
 
-Ejecuta las pruebas del proyecto y mide la cobertura de `src/app`. Si alguna métrica (sentencias, ramas, funciones o líneas) queda por debajo del 70 % exigido por la Definition of Done, el comando termina con error. El reporte HTML queda en `coverage/biogestor-frontend/index.html`.
+Para una ejecución sin modo observador:
+
+```bash
+npm test -- --watch=false
+```
+
+El reporte HTML se genera en `coverage/biogestor-frontend/index.html`. Las métricas de sentencias, ramas, funciones y líneas deben alcanzar al menos el 70 %.
+
+Comprobaciones disponibles:
+
+```bash
+npm run lint
+npm run format:check
+npm run format
+npm run build
+npm test -- --watch=false
+```
 
 ## Integración continua
 
-El flujo `.github/workflows/ci.yml` se ejecuta con GitHub Actions en cada Pull Request y push hacia `develop` o `main`, y también puede lanzarse manualmente desde la pestaña Actions (`workflow_dispatch`). Con Node.js 24:
+El flujo `.github/workflows/ci.yml` se ejecuta en Pull Requests y pushes hacia `develop` o `main`, y también admite ejecución manual.
 
-1. Instala las dependencias con `npm ci` a partir de `package-lock.json`.
-2. Verifica el formato con Prettier (`npm run format:check`). Para corregirlo en local: `npm run format`.
-3. Verifica las convenciones de código con ESLint (`npm run lint`).
-4. Ejecuta las pruebas unitarias con cobertura (`npm test -- --watch=false`). El paso falla si alguna métrica queda por debajo del 70 %.
-5. Publica el resumen de cobertura en la página de la ejecución (Summary) y el reporte HTML como artefacto `biogestor-frontend-coverage`, ambos aunque las pruebas fallen.
-6. Compila la aplicación en modo producción (`npm run build`), incluyendo los presupuestos de tamaño de `angular.json`.
-7. Publica la carpeta `dist/biogestor-frontend` como artefacto descargable durante 7 días.
+Con Node.js 24, CI realiza:
 
-Se recomienda configurar este job como comprobación obligatoria en la protección de las ramas `develop` y `main`.
+1. Instalación limpia con `npm ci`.
+2. Comprobación de formato con Prettier.
+3. Análisis de código con ESLint.
+4. Pruebas unitarias con cobertura y el umbral mínimo del 70 %.
+5. Publicación del resumen y reporte de cobertura.
+6. Compilación en modo producción.
+7. Publicación de `dist/biogestor-frontend` como artefacto descargable.
+
+## Contribución
+
+Consulta [CONTRIBUTING.md](CONTRIBUTING.md) para conocer las convenciones de ramas, commits, Pull Requests y revisión de código.

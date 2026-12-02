@@ -2,9 +2,10 @@ import { ApplicationConfig, provideBrowserGlobalErrorListeners } from '@angular/
 
 import { provideRouter, withComponentInputBinding } from '@angular/router';
 
-import { provideHttpClient, withXsrfConfiguration } from '@angular/common/http';
+import { provideHttpClient, withInterceptors, withXsrfConfiguration } from '@angular/common/http';
 
 import { routes } from './app.routes';
+import { authInterceptor } from './core/auth/auth.interceptor';
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -14,9 +15,10 @@ export const appConfig: ApplicationConfig = {
 
     provideHttpClient(
       withXsrfConfiguration({
-        cookieName: 'csrftoken',
-        headerName: 'X-CSRFToken',
+        cookieName: 'XSRF-TOKEN',
+        headerName: 'X-XSRF-TOKEN',
       }),
+      withInterceptors([authInterceptor]),
     ),
   ],
 };
