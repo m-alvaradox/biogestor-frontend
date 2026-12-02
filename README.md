@@ -85,6 +85,18 @@ BioGestor utiliza autenticación propia mediante JWT con Django REST Framework y
 5. Angular conserva el access token y el usuario solamente en memoria.
 6. El interceptor HTTP incorpora el access token a las solicitudes protegidas.
 
+**Limitación de intentos**
+
+El backend aplica una política de throttling de cinco solicitudes de inicio de sesión por minuto por dirección IP.
+
+Cuando se supera el límite, la API responde HTTP 429 Too Many Requests y el frontend muestra el mensaje:
+
+> Demasiados intentos. Inténtalo más tarde.
+
+El formulario permanece disponible para que el usuario pueda volver a intentar la autenticación cuando el backend lo permita.
+
+La limitación se controla desde Django y no depende de validaciones locales del navegador.
+
 ### Cierre de sesión
 
 El menú lateral permite cerrar sesión.

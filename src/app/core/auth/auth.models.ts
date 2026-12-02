@@ -15,7 +15,3 @@ export interface LoginResponse {
   access: string;
   user: AuthUser;
 }
-
-export interface RefreshResponse {
-  access: string;
-}
