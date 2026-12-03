@@ -108,4 +108,55 @@ describe('Login', () => {
     expect(component.authError()).toBe('Usuario o contraseña incorrectos.');
     expect(component.isLoading()).toBe(false);
   });
+
+  it('debe mostrar un mensaje cuando se supera el límite de intentos', () => {
+    authService.login.mockReturnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 429,
+            statusText: 'Too Many Requests',
+          }),
+      ),
+    );
+
+    const navigate = vi.spyOn(router, 'navigate');
+
+    component.loginForm.setValue({
+      username: 'usuario_prueba',
+      password: 'clave_prueba',
+    });
+
+    component.onSubmit();
+
+    expect(component.authError()).toBe('Demasiados intentos. Inténtalo más tarde.');
+
+    expect(component.isLoading()).toBe(false);
+    expect(component.loginForm.enabled).toBe(true);
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('debe permitir iniciar sesión después de un error 429', () => {
+    authService.login.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 429 })));
+
+    authService.login.mockReturnValueOnce(of(undefined));
+
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+    component.loginForm.setValue({
+      username: 'usuario_prueba',
+      password: 'clave_prueba',
+    });
+
+    component.onSubmit();
+
+    expect(component.authError()).toBe('Demasiados intentos. Inténtalo más tarde.');
+
+    component.onSubmit();
+
+    expect(authService.login).toHaveBeenCalledTimes(2);
+    expect(component.authError()).toBeNull();
+    expect(component.isLoading()).toBe(false);
+    expect(navigate).toHaveBeenCalledWith(['/dashboard']);
+  });
 });
