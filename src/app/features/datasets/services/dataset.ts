@@ -30,8 +30,10 @@ export function deleteErrorMessage(error: HttpErrorResponse): string {
 export class DatasetService {
   private readonly http = inject(HttpClient);
 
-  list(): Observable<DatasetPage> {
-    return this.http.get<DatasetPage>(DATASETS_URL);
+  list(page?: number): Observable<DatasetPage> {
+    const params = page === undefined ? new HttpParams() : new HttpParams().set('page', page);
+
+    return this.http.get<DatasetPage>(DATASETS_URL, { params });
   }
 
   get(id: number): Observable<DatasetDetail> {

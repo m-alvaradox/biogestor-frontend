@@ -67,6 +67,13 @@ export const routes: Routes = [
           import('./features/models/pages/model-form/model-form').then((m) => m.ModelForm),
       },
       {
+        path: 'models/:id/versions/new',
+        loadComponent: () =>
+          import('./features/models/pages/model-version-form/model-version-form').then(
+            (m) => m.ModelVersionForm,
+          ),
+      },
+      {
         path: 'models/:id',
         loadComponent: () =>
           import('./features/models/pages/model-detail/model-detail').then((m) => m.ModelDetail),
