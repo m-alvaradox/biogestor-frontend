@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter, Router } from '@angular/router';
+import { provideRouter, Router, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 
 import { App } from './app';
@@ -12,7 +12,11 @@ describe('App', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [App],
-      providers: [provideRouter(routes), provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideRouter(routes, withComponentInputBinding()),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+      ],
     }).compileComponents();
   });
 
@@ -43,12 +47,22 @@ describe('App', () => {
     expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toContain('Datasets');
   });
 
-  it('should navigate to the Models and Experiments placeholders', async () => {
+  it('should navigate to the Models catalog and a model detail', async () => {
     const harness = await RouterTestingHarness.create('/models');
 
-    expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toContain('Modelos');
+    expect(harness.routeNativeElement?.querySelector('app-model-list')).not.toBeNull();
 
-    await harness.navigateByUrl('/experiments');
+    expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toContain(
+      'Catálogo de modelos',
+    );
+
+    await harness.navigateByUrl('/models/6f1c2a4e-8b1d-4c3a-9e2f-1a2b3c4d5e6f');
+
+    expect(harness.routeNativeElement?.querySelector('app-model-detail')).not.toBeNull();
+  });
+
+  it('should navigate to the Experiments placeholder', async () => {
+    const harness = await RouterTestingHarness.create('/experiments');
 
     expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toContain('Experimentos');
   });

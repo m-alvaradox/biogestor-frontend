@@ -1,0 +1,131 @@
+import { DatePipe } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Component, OnInit, inject, input, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { UserService } from '../../../users/services/user';
+import { ModelStatusBadge } from '../../components/model-status-badge/model-status-badge';
+import { MlModel, ModelVersion, ModelVersionStatus } from '../../models/ml-model';
+import {
+  ML_MODEL_STATUS_LABELS,
+  MODEL_VERSION_STATUSES,
+  categoryLabel,
+  metricsSummary,
+  typeLabel,
+  usageSummary,
+  versionLabel,
+} from '../../models/ml-model-labels';
+import { MlModelService, loadErrorMessage } from '../../services/ml-model';
+
+@Component({
+  imports: [DatePipe, RouterLink, ModelStatusBadge],
+  selector: 'app-model-detail',
+  styleUrl: './model-detail.scss',
+  templateUrl: './model-detail.html',
+})
+export class ModelDetail implements OnInit {
+  private readonly modelService = inject(MlModelService);
+  private readonly userService = inject(UserService);
+
+  readonly id = input.required<string>();
+
+  readonly model = signal<MlModel | null>(null);
+  readonly ownerName = signal('—');
+  readonly loading = signal(false);
+  readonly notFound = signal(false);
+  readonly error = signal('');
+
+  readonly versions = signal<ModelVersion[]>([]);
+  readonly nextCursor = signal<string | null>(null);
+  readonly versionsLoading = signal(false);
+  readonly versionsError = signal('');
+  readonly versionsUnavailable = signal(false);
+  readonly statusFilter = signal<ModelVersionStatus | ''>('');
+
+  readonly statuses = MODEL_VERSION_STATUSES;
+  readonly statusLabels = ML_MODEL_STATUS_LABELS;
+
+  readonly typeLabel = typeLabel;
+  readonly categoryLabel = categoryLabel;
+  readonly versionLabel = versionLabel;
+  readonly metricsSummary = metricsSummary;
+  readonly usageSummary = usageSummary;
+
+  ngOnInit(): void {
+    this.load();
+  }
+
+  load(): void {
+    this.error.set('');
+    this.notFound.set(false);
+    this.loading.set(true);
+
+    this.modelService.get(this.id()).subscribe({
+      next: (model) => {
+        this.model.set(model);
+        this.loading.set(false);
+        this.loadOwner(model.owner_id);
+        this.loadVersions();
+      },
+      error: (response: HttpErrorResponse) => {
+        if (response.status === 404 || response.status === 400) {
+          this.notFound.set(true);
+        } else {
+          this.error.set(loadErrorMessage(response, 'No se pudo cargar el modelo.'));
+        }
+        this.loading.set(false);
+      },
+    });
+  }
+
+  loadVersions(cursor?: string): void {
+    this.versionsError.set('');
+    this.versionsUnavailable.set(false);
+    this.versionsLoading.set(true);
+
+    if (!cursor) {
+      this.versions.set([]);
+      this.nextCursor.set(null);
+    }
+
+    const status = this.statusFilter() || undefined;
+
+    this.modelService.listVersions(this.id(), { status, cursor }).subscribe({
+      next: (page) => {
+        this.versions.update((versions) => [...versions, ...page.items]);
+        this.nextCursor.set(page.next_cursor);
+        this.versionsLoading.set(false);
+      },
+      error: (response: HttpErrorResponse) => {
+        if (response.status === 404) {
+          this.versionsUnavailable.set(true);
+        } else {
+          this.versionsError.set('No se pudo cargar el historial de versiones.');
+        }
+        this.versionsLoading.set(false);
+      },
+    });
+  }
+
+  filterVersions(status: string): void {
+    this.statusFilter.set(status as ModelVersionStatus | '');
+    this.loadVersions();
+  }
+
+  loadMoreVersions(): void {
+    const cursor = this.nextCursor();
+    if (cursor) {
+      this.loadVersions(cursor);
+    }
+  }
+
+  private loadOwner(ownerId: number | undefined): void {
+    this.ownerName.set('—');
+    if (!ownerId) {
+      return;
+    }
+    this.userService.list().subscribe({
+      next: (users) => this.ownerName.set(users.find((user) => user.id === ownerId)?.name ?? '—'),
+      error: () => this.ownerName.set('—'),
+    });
+  }
+}

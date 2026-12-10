@@ -1,0 +1,50 @@
+export type MlModelType =
+  'classification' | 'regression' | 'detection' | 'segmentation' | 'tracking';
+
+export type MlModelCategory = 'statistical' | 'computational';
+
+export type ModelVersionStatus = 'experimental' | 'evaluation' | 'approved' | 'obsolete';
+
+export interface MlModel {
+  id: string;
+  slug: string;
+  name: string;
+  type: MlModelType;
+  category?: MlModelCategory;
+  description?: string;
+  owner_id?: number;
+  created_at: string;
+}
+
+export interface MlModelPage {
+  items: MlModel[];
+  next_cursor: string | null;
+}
+
+export type DatasetUsageType = 'training' | 'validation' | 'test';
+
+export interface DatasetUsage {
+  dataset_version_id: string;
+  usage_type: DatasetUsageType;
+}
+
+export interface ModelVersion {
+  id: string;
+  model_id: string;
+  version_number: number;
+  version_label?: string;
+  algorithm?: string;
+  status: ModelVersionStatus;
+  metrics: Record<string, number>;
+  parameters: Record<string, unknown>;
+  artifact_uri: string;
+  checksum: string;
+  dataset_usages: DatasetUsage[];
+  created_by_id: number;
+  created_at: string;
+}
+
+export interface ModelVersionPage {
+  items: ModelVersion[];
+  next_cursor: string | null;
+}
