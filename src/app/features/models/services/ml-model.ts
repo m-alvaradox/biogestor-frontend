@@ -1,7 +1,16 @@
 import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import { MlModel, MlModelPage, ModelVersionPage, ModelVersionStatus } from '../models/ml-model';
+import {
+  MlModel,
+  MlModelPage,
+  MlModelCreatePayload,
+  MlModelUpdatePayload,
+  ModelVersion,
+  ModelVersionPage,
+  ModelVersionStatus,
+  ModelVersionCreatePayload,
+} from '../models/ml-model';
 
 const MODELS_URL = '/api/v1/models/';
 
@@ -15,6 +24,7 @@ export function loadErrorMessage(error: HttpErrorResponse, fallback: string): st
       ? detail
       : 'Tu perfil no tiene permiso para consultar el catálogo de modelos.';
   }
+
   return fallback;
 }
 
@@ -28,11 +38,21 @@ export class MlModelService {
   private readonly http = inject(HttpClient);
 
   list(cursor?: string): Observable<MlModelPage> {
-    return this.http.get<MlModelPage>(MODELS_URL, { params: pageParams(cursor) });
+    return this.http.get<MlModelPage>(MODELS_URL, {
+      params: pageParams(cursor),
+    });
   }
 
   get(id: string): Observable<MlModel> {
     return this.http.get<MlModel>(`${MODELS_URL}${id}/`);
+  }
+
+  create(payload: MlModelCreatePayload): Observable<MlModel> {
+    return this.http.post<MlModel>(MODELS_URL, payload);
+  }
+
+  update(id: string, payload: MlModelUpdatePayload): Observable<MlModel> {
+    return this.http.patch<MlModel>(`${MODELS_URL}${id}/`, payload);
   }
 
   listVersions(
@@ -40,9 +60,15 @@ export class MlModelService {
     options: { status?: ModelVersionStatus; cursor?: string } = {},
   ): Observable<ModelVersionPage> {
     let params = pageParams(options.cursor);
+
     if (options.status) {
       params = params.set('status', options.status);
     }
+
     return this.http.get<ModelVersionPage>(`${MODELS_URL}${id}/versions/`, { params });
+  }
+
+  createVersion(modelId: string, payload: ModelVersionCreatePayload): Observable<ModelVersion> {
+    return this.http.post<ModelVersion>(`${MODELS_URL}${modelId}/versions/`, payload);
   }
 }

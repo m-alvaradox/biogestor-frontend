@@ -1,4 +1,4 @@
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import {
@@ -7,6 +7,7 @@ import {
   DatasetDetail,
   DatasetPage,
   DatasetUpdatePayload,
+  DatasetVersionPage,
 } from '../models/dataset';
 
 const DATASETS_URL = '/api/v1/datasets/';
@@ -17,9 +18,11 @@ export function deleteErrorMessage(error: HttpErrorResponse): string {
   if (error.status === 404) {
     return 'El dataset no existe o la eliminación no está disponible.';
   }
+
   if ([400, 403, 409].includes(error.status) && typeof detail === 'string') {
     return detail;
   }
+
   return 'No se pudo eliminar el dataset. Inténtalo de nuevo más tarde.';
 }
 
@@ -45,5 +48,15 @@ export class DatasetService {
 
   delete(id: number): Observable<void> {
     return this.http.delete<void>(`${DATASETS_URL}${id}/`);
+  }
+
+  listVersions(datasetId: number, cursor?: string): Observable<DatasetVersionPage> {
+    let params = new HttpParams().set('limit', 20);
+
+    if (cursor) {
+      params = params.set('cursor', cursor);
+    }
+
+    return this.http.get<DatasetVersionPage>(`${DATASETS_URL}${datasetId}/versions/`, { params });
   }
 }
