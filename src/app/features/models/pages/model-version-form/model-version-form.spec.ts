@@ -458,9 +458,7 @@ describe('ModelVersionForm', () => {
 
     usage.controls.dataset_id.setValue(42);
     component.onDatasetChange(usage);
-    const previous = http.expectOne(
-      (request) => request.url === '/api/v1/datasets/42/versions/',
-    );
+    const previous = http.expectOne((request) => request.url === '/api/v1/datasets/42/versions/');
 
     usage.controls.dataset_id.setValue(43);
     component.onDatasetChange(usage);
