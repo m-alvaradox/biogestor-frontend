@@ -108,7 +108,9 @@ export class ModelForm implements OnInit {
       next: (owners) => {
         this.owners.set(owners);
         this.ownersState.set('ready');
-        this.form.controls.owner_id.enable();
+        if (!this.saving()) {
+          this.form.controls.owner_id.enable({ emitEvent: false });
+        }
       },
       error: () => {
         this.ownersState.set('error');
@@ -207,16 +209,32 @@ export class ModelForm implements OnInit {
       ? this.modelService.update(id, this.buildUpdatePayload())
       : this.modelService.create(this.buildCreatePayload());
 
+    this.form.disable({ emitEvent: false });
+
     request$.subscribe({
       next: (model) => {
+        this.restoreEditableControls();
         this.saving.set(false);
         void this.router.navigate(['/models', model.id]);
       },
       error: (response: HttpErrorResponse) => {
+        this.restoreEditableControls();
         this.saving.set(false);
         this.handleError(response);
       },
     });
+  }
+
+  private restoreEditableControls(): void {
+    this.form.enable({ emitEvent: false });
+
+    if (this.isEdit()) {
+      this.form.controls.slug.disable({ emitEvent: false });
+    }
+
+    if (this.ownersState() !== 'ready') {
+      this.form.controls.owner_id.disable({ emitEvent: false });
+    }
   }
 
   private buildCreatePayload(): MlModelCreatePayload {
