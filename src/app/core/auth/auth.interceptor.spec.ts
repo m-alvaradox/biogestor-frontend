@@ -1,6 +1,13 @@
 import { TestBed } from '@angular/core/testing';
-import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common/http';
+import {
+  HttpClient,
+  HttpErrorResponse,
+  provideHttpClient,
+  withInterceptors,
+} from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { Router } from '@angular/router';
+import { of, throwError } from 'rxjs';
 
 import { AuthService } from './auth.service';
 import { authInterceptor } from './auth.interceptor';
@@ -11,11 +18,18 @@ describe('authInterceptor', () => {
 
   const authServiceMock = {
     getAccessToken: vi.fn<() => string | null>(),
+    refresh: vi.fn(),
+  };
+
+  const routerMock = {
+    navigateByUrl: vi.fn(),
   };
 
   beforeEach(() => {
     authServiceMock.getAccessToken.mockReset();
     authServiceMock.getAccessToken.mockReturnValue('access-token-prueba');
+    authServiceMock.refresh.mockReset();
+    routerMock.navigateByUrl.mockReset();
 
     TestBed.configureTestingModule({
       providers: [
@@ -24,6 +38,10 @@ describe('authInterceptor', () => {
         {
           provide: AuthService,
           useValue: authServiceMock,
+        },
+        {
+          provide: Router,
+          useValue: routerMock,
         },
       ],
     });
@@ -94,4 +112,77 @@ describe('authInterceptor', () => {
       request.flush({});
     },
   );
+
+  it('debe renovar el token y repetir la petición tras un 401', () => {
+    authServiceMock.refresh.mockReturnValue(of('access-renovado'));
+
+    const responses: unknown[] = [];
+
+    http.get('/api/v1/datasets/').subscribe((response) => responses.push(response));
+
+    httpMock
+      .expectOne('/api/v1/datasets/')
+      .flush({ detail: 'Token vencido' }, { status: 401, statusText: 'Unauthorized' });
+
+    const retried = httpMock.expectOne('/api/v1/datasets/');
+
+    expect(retried.request.headers.get('Authorization')).toBe('Bearer access-renovado');
+
+    retried.flush([{ id: 1 }]);
+
+    expect(authServiceMock.refresh).toHaveBeenCalledTimes(1);
+    expect(responses).toEqual([[{ id: 1 }]]);
+    expect(routerMock.navigateByUrl).not.toHaveBeenCalled();
+  });
+
+  it('debe redirigir a /login si la renovación falla', () => {
+    authServiceMock.refresh.mockReturnValue(throwError(() => new Error('refresh')));
+
+    const receivedErrors: HttpErrorResponse[] = [];
+
+    http.get('/api/v1/datasets/').subscribe({
+      error: (error: HttpErrorResponse) => receivedErrors.push(error),
+    });
+
+    httpMock
+      .expectOne('/api/v1/datasets/')
+      .flush({ detail: 'Token vencido' }, { status: 401, statusText: 'Unauthorized' });
+
+    httpMock.expectNone('/api/v1/datasets/');
+    expect(receivedErrors[0]?.status).toBe(401);
+    expect(routerMock.navigateByUrl).toHaveBeenCalledWith('/login');
+  });
+
+  it('no debe renovar más de una vez por petición', () => {
+    authServiceMock.refresh.mockReturnValue(of('access-renovado'));
+
+    const receivedErrors: HttpErrorResponse[] = [];
+
+    http.get('/api/v1/datasets/').subscribe({
+      error: (error: HttpErrorResponse) => receivedErrors.push(error),
+    });
+
+    httpMock
+      .expectOne('/api/v1/datasets/')
+      .flush(null, { status: 401, statusText: 'Unauthorized' });
+    httpMock
+      .expectOne('/api/v1/datasets/')
+      .flush(null, { status: 401, statusText: 'Unauthorized' });
+
+    expect(authServiceMock.refresh).toHaveBeenCalledTimes(1);
+    expect(receivedErrors[0]?.status).toBe(401);
+  });
+
+  it('no debe renovar ante errores distintos de 401', () => {
+    const receivedErrors: HttpErrorResponse[] = [];
+
+    http.get('/api/v1/datasets/').subscribe({
+      error: (error: HttpErrorResponse) => receivedErrors.push(error),
+    });
+
+    httpMock.expectOne('/api/v1/datasets/').flush(null, { status: 403, statusText: 'Forbidden' });
+
+    expect(authServiceMock.refresh).not.toHaveBeenCalled();
+    expect(receivedErrors[0]?.status).toBe(403);
+  });
 });

@@ -7,15 +7,27 @@ import { routes } from './app.routes';
 
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { of } from 'rxjs';
+
+import { AuthService } from './core/auth/auth.service';
 
 describe('App', () => {
+  const authServiceMock = {
+    restoreSession: vi.fn(),
+    user: () => null,
+  };
+
   beforeEach(async () => {
+    authServiceMock.restoreSession.mockReset();
+    authServiceMock.restoreSession.mockReturnValue(of(true));
+
     await TestBed.configureTestingModule({
       imports: [App],
       providers: [
         provideRouter(routes, withComponentInputBinding()),
         provideHttpClient(),
         provideHttpClientTesting(),
+        { provide: AuthService, useValue: authServiceMock },
       ],
     }).compileComponents();
   });
@@ -74,5 +86,24 @@ describe('App', () => {
     expect(router.url).toBe('/integrations');
 
     expect(harness.routeNativeElement?.querySelector('app-integration')).not.toBeNull();
+  });
+
+  it('should redirect protected routes to the login without a session', async () => {
+    authServiceMock.restoreSession.mockReturnValue(of(false));
+
+    const harness = await RouterTestingHarness.create('/datasets');
+    const router = TestBed.inject(Router);
+
+    expect(router.url).toBe('/login');
+    expect(harness.routeNativeElement?.tagName.toLowerCase()).toBe('app-login');
+    expect(harness.fixture.nativeElement.querySelector('app-sidebar')).toBeNull();
+  });
+
+  it('should redirect unknown routes to the login without a session', async () => {
+    authServiceMock.restoreSession.mockReturnValue(of(false));
+
+    await RouterTestingHarness.create('/ruta-que-no-existe');
+
+    expect(TestBed.inject(Router).url).toBe('/login');
   });
 });

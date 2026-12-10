@@ -1,5 +1,7 @@
 import { Routes } from '@angular/router';
 
+import { authGuard } from './core/auth/auth.guard';
+
 export const routes: Routes = [
   {
     path: 'login',
@@ -8,6 +10,7 @@ export const routes: Routes = [
   {
     path: '',
     loadComponent: () => import('./core/layout/app-layout/app-layout').then((m) => m.AppLayout),
+    canActivate: [authGuard],
     children: [
       {
         path: 'dashboard',

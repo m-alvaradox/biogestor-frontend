@@ -117,7 +117,12 @@ Angular solicita primero protección CSRF y después realiza `POST /api/v1/auth/
 - El interceptor agrega `Authorization: Bearer <token>` solo a solicitudes protegidas de `/api/v1/`.
 - Las solicitudes públicas de autenticación no reciben el access token.
 
-La renovación automática del access token, la restauración de sesión al recargar y los guards de ruta son funcionalidades pendientes.
+### Renovación y protección de rutas
+
+- Las rutas de la aplicación usan `authGuard`. Si no hay sesión en memoria, por ejemplo tras recargar la página, el guard intenta restaurarla con `POST /api/v1/auth/refresh/` y `GET /api/v1/auth/me/`. Si no lo consigue, redirige a `/login`.
+- Las rutas desconocidas redirigen a `/dashboard` y, sin sesión, terminan en `/login`.
+- Cuando una solicitud protegida responde 401, el interceptor renueva el access token una sola vez y repite la solicitud original. Si la renovación falla, elimina el estado de autenticación y redirige a `/login`.
+- Las solicitudes simultáneas que reciben 401 comparten una misma renovación.
 
 ## Catálogo de datasets
 
