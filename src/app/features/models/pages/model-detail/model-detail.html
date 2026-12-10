@@ -17,12 +17,17 @@
     </div>
   } @else if (model(); as model) {
     <header class="page-header detail-header">
-      <a [routerLink]="['/models', model.id, 'edit']" class="btn-secondary"> Editar modelo </a>
-      <h1>{{ model.name }}</h1>
-      <p class="header-meta">
-        Responsable: {{ ownerName() }} · Registrado el
-        {{ model.created_at | date: 'dd/MM/yyyy' }}
-      </p>
+      <div>
+        <h1>{{ model.name }}</h1>
+        <p class="header-meta">
+          Responsable: {{ ownerName() }} · Registrado el
+          {{ model.created_at | date: 'dd/MM/yyyy' }}
+        </p>
+      </div>
+
+      <div class="header-actions">
+        <a [routerLink]="['/models', model.id, 'edit']" class="btn-secondary">Editar modelo</a>
+      </div>
     </header>
 
     <section class="card detail-card" aria-labelledby="info-title">
