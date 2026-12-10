@@ -48,3 +48,27 @@ export interface ModelVersionPage {
   items: ModelVersion[];
   next_cursor: string | null;
 }
+
+export interface MlModelCreatePayload {
+  slug: string;
+  name: string;
+  type: MlModelType;
+  category?: MlModelCategory;
+  description?: string;
+  owner_id?: number;
+}
+
+export interface MlModelUpdatePayload {
+  name?: string;
+  type?: MlModelType;
+  category?: MlModelCategory | null;
+  description?: string | null;
+  owner_id?: number | null;
+}
+
+export interface ModelVersionCreatePayload {
+  version_number: number;
+  artifact_uri: string;
+  checksum: string;
+  dataset_usages: DatasetUsage[];
+}

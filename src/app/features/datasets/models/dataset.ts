@@ -63,3 +63,19 @@ export interface DatasetCreated extends Omit<DatasetCreatePayload, 'status'> {
 }
 
 export type DatasetUpdatePayload = Partial<DatasetCreatePayload>;
+
+export interface DatasetVersion {
+  id: string;
+  dataset_id: number;
+  version_number: number;
+  storage_uri: string;
+  checksum: string;
+  metadata: Record<string, unknown>;
+  created_by_id: number;
+  created_at: string;
+}
+
+export interface DatasetVersionPage {
+  items: DatasetVersion[];
+  next_cursor: string | null;
+}
