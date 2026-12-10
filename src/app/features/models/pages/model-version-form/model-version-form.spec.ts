@@ -428,4 +428,87 @@ describe('ModelVersionForm', () => {
 
     expect(component.loadState()).toBe('not-found');
   });
+
+  it('should lock the version form until a failed registration completes', () => {
+    loadInitialData();
+    fillRequired();
+
+    component.save();
+    fixture.detectChanges();
+
+    expect(component.form.disabled).toBe(true);
+    expect(fixture.nativeElement.querySelector('#artifact_uri').disabled).toBe(true);
+
+    component.addUsage();
+    component.removeUsage(0);
+    expect(component.usages.length).toBe(1);
+
+    expectVersionRequest().flush({}, { status: 500, statusText: 'Server Error' });
+    fixture.detectChanges();
+
+    expect(component.form.enabled).toBe(true);
+    expect(component.saving()).toBe(false);
+    expect(component.form.controls.artifact_uri.value).toBe(artifactUri);
+    expect(component.submitError()).toContain('No se pudo registrar la versión');
+  });
+
+  it('should ignore a stale response after switching datasets', () => {
+    loadInitialData();
+    const usage = component.usages.at(0);
+
+    usage.controls.dataset_id.setValue(42);
+    component.onDatasetChange(usage);
+    const previous = http.expectOne(
+      (request) => request.url === '/api/v1/datasets/42/versions/',
+    );
+
+    usage.controls.dataset_id.setValue(43);
+    component.onDatasetChange(usage);
+    const currentVersion = { ...datasetVersion, dataset_id: 43, id: 'current-version' };
+    http
+      .expectOne((request) => request.url === '/api/v1/datasets/43/versions/')
+      .flush({ items: [currentVersion], next_cursor: null });
+
+    previous.flush({ items: [datasetVersion], next_cursor: null });
+
+    expect(component.usageState(usage)?.versions).toEqual([currentVersion]);
+    expect(usage.controls.dataset_version_id.value).toBe('');
+  });
+
+  it('should retry loading dataset versions after an error', () => {
+    loadInitialData();
+    const usage = component.usages.at(0);
+
+    usage.controls.dataset_id.setValue(42);
+    component.onDatasetChange(usage);
+    http
+      .expectOne((request) => request.url === '/api/v1/datasets/42/versions/')
+      .flush({}, { status: 500, statusText: 'Server Error' });
+
+    expect(component.usageState(usage)?.error).toContain('No se pudieron cargar');
+
+    component.loadDatasetVersions(usage);
+    http
+      .expectOne((request) => request.url === '/api/v1/datasets/42/versions/')
+      .flush({ items: [datasetVersion], next_cursor: null });
+
+    expect(component.usageState(usage)?.error).toBe('');
+    expect(component.usageState(usage)?.versions).toEqual([datasetVersion]);
+  });
+
+  it('should retry loading the dataset catalog after an error', () => {
+    http.expectOne(`/api/v1/models/${modelId}/`).flush(model);
+    http
+      .expectOne((request) => request.url === '/api/v1/datasets/')
+      .flush({}, { status: 500, statusText: 'Server Error' });
+
+    expect(component.datasetsError()).toContain('No se pudo cargar');
+    component.loadDatasets();
+    http
+      .expectOne((request) => request.url === '/api/v1/datasets/')
+      .flush({ count: 1, next: null, previous: null, results: [dataset] });
+
+    expect(component.datasetsError()).toBe('');
+    expect(component.datasets()).toEqual([dataset]);
+  });
 });
