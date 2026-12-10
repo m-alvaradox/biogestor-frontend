@@ -133,16 +133,18 @@ describe('ModelList', () => {
 
   it('should show the registration action for administrators', () => {
     canManageModels.set(true);
-    fixture.detectChanges();
+    respondUsers();
+    respond({ items: [], next_cursor: null });
 
-    expect(fixture.nativeElement.querySelector('a[href="/models/new"]')).not.toBeNull();
+    expect(registerModelLink()).not.toBeNull();
   });
 
   it('should hide the registration action without permission', () => {
     canManageModels.set(false);
-    fixture.detectChanges();
+    respondUsers();
+    respond({ items: [], next_cursor: null });
 
-    expect(fixture.nativeElement.querySelector('a[href="/models/new"]')).toBeNull();
+    expect(registerModelLink()).toBeNull();
   });
 
   it('should append the next page when "Cargar más" is clicked', () => {
