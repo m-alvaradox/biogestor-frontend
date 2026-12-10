@@ -1,0 +1,78 @@
+<section class="models-page">
+  <header class="page-header">
+    <div class="page-heading">
+      <h1>Catálogo de modelos</h1>
+      <p>Consulta los modelos registrados en BioGestor y su historial de versiones.</p>
+    </div>
+  </header>
+
+  <section class="card catalog-card" aria-label="Catálogo de modelos">
+    <div class="table-container">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Nombre</th>
+            <th scope="col">Tipo</th>
+            <th scope="col">Categoría</th>
+            <th scope="col">Responsable</th>
+            <th scope="col">Fecha de registro</th>
+          </tr>
+        </thead>
+
+        <tbody>
+          @if (loading()) {
+            <tr>
+              <td colspan="5" class="empty-state">
+                <div class="empty-state-content">
+                  <p>Cargando modelos...</p>
+                </div>
+              </td>
+            </tr>
+          } @else if (error()) {
+            <tr>
+              <td colspan="5" class="empty-state">
+                <div class="empty-state-content">
+                  <h2>{{ error() }}</h2>
+                  <button type="button" class="btn-primary" (click)="load()">Reintentar</button>
+                </div>
+              </td>
+            </tr>
+          } @else {
+            @for (model of models(); track model.id) {
+              <tr>
+                <td>
+                  <a [routerLink]="['/models', model.id]" class="model-name">{{ model.name }}</a>
+                  <span class="model-slug">{{ model.slug }}</span>
+                </td>
+                <td>{{ typeLabel(model.type) }}</td>
+                <td>{{ categoryLabel(model.category) }}</td>
+                <td>{{ ownerName(model) }}</td>
+                <td>{{ model.created_at | date: 'dd/MM/yyyy' }}</td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="5" class="empty-state">
+                  <div class="empty-state-content">
+                    <h2>No hay modelos registrados</h2>
+                    <p>Los modelos aparecerán aquí cuando se registren en BioGestor.</p>
+                  </div>
+                </td>
+              </tr>
+            }
+          }
+        </tbody>
+      </table>
+    </div>
+
+    @if (!loading() && !error() && (nextCursor() || loadMoreError())) {
+      <div class="load-more">
+        @if (loadMoreError()) {
+          <p class="muted">{{ loadMoreError() }}</p>
+        }
+        <button type="button" class="btn-secondary" [disabled]="loadingMore()" (click)="loadMore()">
+          {{ loadingMore() ? 'Cargando...' : 'Cargar más' }}
+        </button>
+      </div>
+    }
+  </section>
+</section>

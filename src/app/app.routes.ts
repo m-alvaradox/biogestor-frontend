@@ -49,11 +49,13 @@ export const routes: Routes = [
       },
       {
         path: 'models',
-        data: { title: 'Modelos' },
         loadComponent: () =>
-          import('./shared/pages/module-placeholder/module-placeholder').then(
-            (m) => m.ModulePlaceholder,
-          ),
+          import('./features/models/pages/model-list/model-list').then((m) => m.ModelList),
+      },
+      {
+        path: 'models/:id',
+        loadComponent: () =>
+          import('./features/models/pages/model-detail/model-detail').then((m) => m.ModelDetail),
       },
       {
         path: 'model-versions',

@@ -1,0 +1,241 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideRouter } from '@angular/router';
+
+import { MlModel, ModelVersionPage } from '../../models/ml-model';
+import { ModelDetail } from './model-detail';
+
+const MODEL_ID = '6f1c2a4e-8b1d-4c3a-9e2f-1a2b3c4d5e6f';
+const MODEL_URL = `/api/v1/models/${MODEL_ID}/`;
+const VERSIONS_URL = `/api/v1/models/${MODEL_ID}/versions/`;
+const USERS_URL = '/api/v1/users/';
+
+describe('ModelDetail', () => {
+  let fixture: ComponentFixture<ModelDetail>;
+  let http: HttpTestingController;
+
+  const model: MlModel = {
+    id: MODEL_ID,
+    slug: 'aquavoice',
+    name: 'AquaVoice',
+    type: 'classification',
+    category: 'computational',
+    description: 'Clasifica cantos de aves.',
+    owner_id: 3,
+    created_at: '2026-11-20T15:30:00.000Z',
+  };
+
+  const versionPage = (cursor: string | null, numbers: number[]): ModelVersionPage => ({
+    items: numbers.map((number) => ({
+      id: `version-${number}`,
+      model_id: MODEL_ID,
+      version_number: number,
+      version_label: `2.${number}.0`,
+      algorithm: 'ResNet-50',
+      status: 'approved',
+      metrics: { accuracy: 0.943, f1: 0.933 },
+      parameters: { epochs: 30 },
+      artifact_uri: `s3://biogestor-artefactos/models/aquavoice/v${number}/model.bin`,
+      checksum: 'a'.repeat(64),
+      dataset_usages: [
+        { dataset_version_id: 'dv-1', usage_type: 'training' },
+        { dataset_version_id: 'dv-2', usage_type: 'training' },
+        { dataset_version_id: 'dv-3', usage_type: 'test' },
+      ],
+      created_by_id: 1,
+      created_at: '2026-11-21T10:00:00.000Z',
+    })),
+    next_cursor: cursor,
+  });
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [ModelDetail],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(ModelDetail);
+    fixture.componentRef.setInput('id', MODEL_ID);
+    http = TestBed.inject(HttpTestingController);
+    fixture.detectChanges();
+  });
+
+  afterEach(() => {
+    http.verify();
+  });
+
+  function text(): string {
+    return fixture.nativeElement.textContent;
+  }
+
+  function respondModel(body: MlModel = model): void {
+    http.expectOne(MODEL_URL).flush(body);
+    if (body.owner_id) {
+      http.expectOne(USERS_URL).flush([{ id: 3, name: 'Dra. Ana Lima' }]);
+    }
+    fixture.detectChanges();
+  }
+
+  function respondVersions(page: ModelVersionPage): void {
+    http.expectOne((req) => req.url === VERSIONS_URL).flush(page);
+    fixture.detectChanges();
+  }
+
+  function failVersions(status: number): void {
+    http.expectOne((req) => req.url === VERSIONS_URL).flush(null, { status, statusText: 'Error' });
+    fixture.detectChanges();
+  }
+
+  function button(label: string): HTMLButtonElement | undefined {
+    const buttons: HTMLButtonElement[] = Array.from(
+      fixture.nativeElement.querySelectorAll('button'),
+    );
+    return buttons.find((item) => item.textContent?.trim() === label);
+  }
+
+  it('should show a loading message while the model is requested', () => {
+    expect(text()).toContain('Cargando modelo...');
+
+    respondModel();
+    respondVersions(versionPage(null, []));
+  });
+
+  it('should render the model information and its owner', () => {
+    respondModel();
+    respondVersions(versionPage(null, []));
+
+    expect(fixture.nativeElement.querySelector('h1').textContent.trim()).toBe('AquaVoice');
+    expect(text()).toContain('Dra. Ana Lima');
+    expect(text()).toContain('20/11/2026');
+    expect(text()).toContain('aquavoice');
+    expect(text()).toContain('Clasificación');
+    expect(text()).toContain('Computacional');
+    expect(text()).toContain('Clasifica cantos de aves.');
+  });
+
+  it('should show placeholders for the omitted optional fields', () => {
+    respondModel({
+      id: MODEL_ID,
+      slug: 'aquavoice',
+      name: 'AquaVoice',
+      type: 'tracking',
+      created_at: '2026-11-20T15:30:00.000Z',
+    });
+    respondVersions(versionPage(null, []));
+
+    expect(text()).toContain('Seguimiento');
+    expect(text()).toContain('Responsable: —');
+    expect(text()).toContain('todavía no tiene versiones registradas');
+  });
+
+  it('should list the versions and load more with the cursor', () => {
+    respondModel();
+    respondVersions(versionPage('next-page', [3, 2]));
+
+    expect(fixture.nativeElement.querySelectorAll('tbody tr').length).toBe(2);
+    expect(text()).toContain('v2.3.0');
+    expect(text()).toContain('ResNet-50');
+    expect(text()).toContain('Aprobado');
+    expect(text()).toContain('Acc 94.3% · F1 93.3%');
+    expect(text()).toContain('Entrenamiento: 2 · Prueba: 1');
+
+    button('Cargar más')!.click();
+    const request = http.expectOne((req) => req.url === VERSIONS_URL);
+    expect(request.request.params.get('cursor')).toBe('next-page');
+    request.flush(versionPage(null, [1]));
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelectorAll('tbody tr').length).toBe(3);
+    expect(button('Cargar más')).toBeUndefined();
+  });
+
+  it('should filter the versions by status and keep the filter when loading more', () => {
+    respondModel();
+    respondVersions(versionPage(null, [3, 2]));
+
+    const select: HTMLSelectElement = fixture.nativeElement.querySelector('.status-filter');
+    select.value = 'obsolete';
+    select.dispatchEvent(new Event('change'));
+
+    const filtered = http.expectOne((req) => req.url === VERSIONS_URL);
+    expect(filtered.request.params.get('status')).toBe('obsolete');
+    expect(filtered.request.params.has('cursor')).toBe(false);
+    filtered.flush(versionPage('next-page', [1]));
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelectorAll('tbody tr').length).toBe(1);
+
+    button('Cargar más')!.click();
+    const next = http.expectOne((req) => req.url === VERSIONS_URL);
+    expect(next.request.params.get('status')).toBe('obsolete');
+    expect(next.request.params.get('cursor')).toBe('next-page');
+    next.flush(versionPage(null, []));
+    fixture.detectChanges();
+  });
+
+  it('should explain when no version matches the selected status', () => {
+    respondModel();
+    respondVersions(versionPage(null, [1]));
+
+    const select: HTMLSelectElement = fixture.nativeElement.querySelector('.status-filter');
+    select.value = 'evaluation';
+    select.dispatchEvent(new Event('change'));
+    respondVersions(versionPage(null, []));
+
+    expect(text()).toContain('No hay versiones con el estado seleccionado.');
+  });
+
+  it('should explain that the history is not available while the endpoint is missing', () => {
+    respondModel();
+    failVersions(404);
+
+    expect(text()).toContain('AquaVoice');
+    expect(text()).toContain('El historial de versiones todavía no está disponible.');
+  });
+
+  it('should keep the model visible when the versions fail and allow a retry', () => {
+    respondModel();
+    failVersions(500);
+
+    expect(text()).toContain('No se pudo cargar el historial de versiones.');
+
+    button('Reintentar')!.click();
+    respondVersions(versionPage(null, [1]));
+
+    expect(fixture.nativeElement.querySelectorAll('tbody tr').length).toBe(1);
+  });
+
+  it('should show "No encontrado" when the API answers 404', () => {
+    http.expectOne(MODEL_URL).flush(null, { status: 404, statusText: 'Not Found' });
+    fixture.detectChanges();
+
+    expect(text()).toContain('No encontrado');
+    expect(text()).toContain(MODEL_ID);
+  });
+
+  it('should show the permission message from the API on 403', () => {
+    http
+      .expectOne(MODEL_URL)
+      .flush(
+        { detail: 'El catálogo de modelos requiere un perfil de administrador activo.' },
+        { status: 403, statusText: 'Forbidden' },
+      );
+    fixture.detectChanges();
+
+    expect(text()).toContain('requiere un perfil de administrador activo');
+  });
+
+  it('should show an error and retry loading the model', () => {
+    http.expectOne(MODEL_URL).flush(null, { status: 500, statusText: 'Server Error' });
+    fixture.detectChanges();
+
+    expect(text()).toContain('No se pudo cargar el modelo.');
+
+    button('Reintentar')!.click();
+    respondModel();
+    respondVersions(versionPage(null, []));
+
+    expect(text()).toContain('AquaVoice');
+  });
+});

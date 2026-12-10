@@ -1,0 +1,115 @@
+<section class="detail-page">
+  <a routerLink="/models" class="back-link">← Volver al catálogo</a>
+
+  @if (loading()) {
+    <div class="card state-card">
+      <p>Cargando modelo...</p>
+    </div>
+  } @else if (notFound()) {
+    <div class="card state-card">
+      <h2>No encontrado</h2>
+      <p>No existe un modelo con el identificador "{{ id() }}".</p>
+    </div>
+  } @else if (error()) {
+    <div class="card state-card">
+      <h2>{{ error() }}</h2>
+      <button type="button" class="btn-primary" (click)="load()">Reintentar</button>
+    </div>
+  } @else if (model(); as model) {
+    <header class="page-header detail-header">
+      <h1>{{ model.name }}</h1>
+      <p class="header-meta">
+        Responsable: {{ ownerName() }} · Registrado el
+        {{ model.created_at | date: 'dd/MM/yyyy' }}
+      </p>
+    </header>
+
+    <section class="card detail-card" aria-labelledby="info-title">
+      <h2 id="info-title">Información general</h2>
+      <dl>
+        <dt>Identificador</dt>
+        <dd>
+          <code>{{ model.slug }}</code>
+        </dd>
+        <dt>Tipo</dt>
+        <dd>{{ typeLabel(model.type) }}</dd>
+        <dt>Categoría</dt>
+        <dd>{{ categoryLabel(model.category) }}</dd>
+        <dt>Descripción</dt>
+        <dd>{{ model.description || '—' }}</dd>
+      </dl>
+    </section>
+
+    <section class="card versions-card" aria-labelledby="versions-title">
+      <div class="versions-header">
+        <h2 id="versions-title">Historial de versiones</h2>
+        <select
+          class="status-filter"
+          aria-label="Filtrar versiones por estado"
+          [value]="statusFilter()"
+          [disabled]="versionsUnavailable()"
+          (change)="filterVersions($any($event.target).value)"
+        >
+          <option value="">Todos los estados</option>
+          @for (status of statuses; track status) {
+            <option [value]="status">{{ statusLabels[status] }}</option>
+          }
+        </select>
+      </div>
+
+      @if (versions().length) {
+        <div class="table-container">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Versión</th>
+                <th scope="col">Algoritmo</th>
+                <th scope="col">Estado</th>
+                <th scope="col">Fecha de creación</th>
+                <th scope="col">Métricas</th>
+                <th scope="col">Datasets</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (version of versions(); track version.id) {
+                <tr>
+                  <td>
+                    <span class="version-chip">{{ versionLabel(version) }}</span>
+                  </td>
+                  <td>{{ version.algorithm || '—' }}</td>
+                  <td>
+                    <app-model-status-badge [status]="version.status" />
+                  </td>
+                  <td>{{ version.created_at | date: 'dd/MM/yyyy' }}</td>
+                  <td>{{ metricsSummary(version.metrics) }}</td>
+                  <td>{{ usageSummary(version.dataset_usages) }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+
+      @if (versionsLoading()) {
+        <p class="muted versions-state">Cargando versiones...</p>
+      } @else if (versionsUnavailable()) {
+        <p class="muted versions-state">El historial de versiones todavía no está disponible.</p>
+      } @else if (versionsError()) {
+        <div class="versions-state">
+          <p class="muted">{{ versionsError() }}</p>
+          <button type="button" class="btn-secondary" (click)="loadVersions()">Reintentar</button>
+        </div>
+      } @else if (nextCursor()) {
+        <div class="versions-state">
+          <button type="button" class="btn-secondary" (click)="loadMoreVersions()">
+            Cargar más
+          </button>
+        </div>
+      } @else if (!versions().length && statusFilter()) {
+        <p class="muted versions-state">No hay versiones con el estado seleccionado.</p>
+      } @else if (!versions().length) {
+        <p class="muted versions-state">Este modelo todavía no tiene versiones registradas.</p>
+      }
+    </section>
+  }
+</section>
