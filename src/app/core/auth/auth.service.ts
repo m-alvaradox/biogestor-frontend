@@ -1,6 +1,16 @@
 import { Injectable, inject, signal, computed } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable, map, switchMap, tap } from 'rxjs';
+import {
+  Observable,
+  catchError,
+  finalize,
+  map,
+  of,
+  shareReplay,
+  switchMap,
+  tap,
+  throwError,
+} from 'rxjs';
 
 import { AuthUser, LoginCredentials, LoginResponse } from './auth.models';
 
@@ -23,6 +33,8 @@ export class AuthService {
     () => this.accessToken() !== null && this.currentUser() !== null,
   );
 
+  private refreshInFlight: Observable<string> | null = null;
+
   login(credentials: LoginCredentials): Observable<void> {
     return this.prepareCsrf().pipe(
       switchMap(() =>
@@ -40,6 +52,42 @@ export class AuthService {
     return this.prepareCsrf().pipe(
       switchMap(() => this.http.post<void>(`${AUTH_URL}/logout/`, null, { withCredentials: true })),
       tap(() => this.clearSession()),
+    );
+  }
+
+  refresh(): Observable<string> {
+    this.refreshInFlight ??= this.prepareCsrf().pipe(
+      switchMap(() =>
+        this.http.post<{ access: string }>(`${AUTH_URL}/refresh/`, null, { withCredentials: true }),
+      ),
+      map((response) => response.access),
+      tap((access) => this.accessToken.set(access)),
+      catchError((error: unknown) => {
+        this.clearSession();
+        return throwError(() => error);
+      }),
+      finalize(() => {
+        this.refreshInFlight = null;
+      }),
+      shareReplay(1),
+    );
+
+    return this.refreshInFlight;
+  }
+
+  restoreSession(): Observable<boolean> {
+    if (this.isAuthenticated()) {
+      return of(true);
+    }
+
+    return this.refresh().pipe(
+      switchMap(() => this.http.get<AuthUser>(`${AUTH_URL}/me/`)),
+      tap((user) => this.currentUser.set(user)),
+      map(() => true),
+      catchError(() => {
+        this.clearSession();
+        return of(false);
+      }),
     );
   }
 

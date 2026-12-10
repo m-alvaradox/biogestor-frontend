@@ -227,4 +227,106 @@ describe('AuthService', () => {
 
     expect(service.isAuthenticated()).toBe(true);
   });
+
+  function expectRefresh(): void {
+    httpMock.expectOne('/api/v1/auth/csrf/').flush({ csrf_token: 'csrf-prueba' });
+
+    const refreshRequest = httpMock.expectOne('/api/v1/auth/refresh/');
+
+    expect(refreshRequest.request.method).toBe('POST');
+    expect(refreshRequest.request.withCredentials).toBe(true);
+
+    refreshRequest.flush({ access: 'access-renovado' });
+  }
+
+  it('debe renovar el access token con la cookie de refresh', () => {
+    const tokens: string[] = [];
+
+    service.refresh().subscribe((token) => tokens.push(token));
+
+    expectRefresh();
+
+    expect(tokens).toEqual(['access-renovado']);
+    expect(service.getAccessToken()).toBe('access-renovado');
+  });
+
+  it('debe compartir una misma renovación entre peticiones simultáneas', () => {
+    const tokens: string[] = [];
+
+    service.refresh().subscribe((token) => tokens.push(token));
+    service.refresh().subscribe((token) => tokens.push(token));
+
+    expectRefresh();
+
+    expect(tokens).toEqual(['access-renovado', 'access-renovado']);
+  });
+
+  it('debe limpiar la sesión si la renovación falla', () => {
+    authenticate();
+
+    const receivedErrors: HttpErrorResponse[] = [];
+
+    service.refresh().subscribe({
+      error: (error: HttpErrorResponse) => receivedErrors.push(error),
+    });
+
+    httpMock.expectOne('/api/v1/auth/csrf/').flush({ csrf_token: 'csrf-prueba' });
+    httpMock
+      .expectOne('/api/v1/auth/refresh/')
+      .flush({ detail: 'Sesión inválida' }, { status: 401, statusText: 'Unauthorized' });
+
+    expect(receivedErrors[0]?.status).toBe(401);
+    expect(service.isAuthenticated()).toBe(false);
+  });
+
+  it('debe restaurar la sesión tras recargar la página', () => {
+    const results: boolean[] = [];
+
+    service.restoreSession().subscribe((result) => results.push(result));
+
+    expectRefresh();
+    httpMock.expectOne('/api/v1/auth/me/').flush(MOCK_USER);
+
+    expect(results).toEqual([true]);
+    expect(service.user()).toEqual(MOCK_USER);
+    expect(service.isAuthenticated()).toBe(true);
+  });
+
+  it('no debe renovar si la sesión ya está activa', () => {
+    authenticate();
+
+    const results: boolean[] = [];
+
+    service.restoreSession().subscribe((result) => results.push(result));
+
+    httpMock.expectNone('/api/v1/auth/refresh/');
+    expect(results).toEqual([true]);
+  });
+
+  it('debe indicar que no hay sesión si la renovación falla', () => {
+    const results: boolean[] = [];
+
+    service.restoreSession().subscribe((result) => results.push(result));
+
+    httpMock.expectOne('/api/v1/auth/csrf/').flush({ csrf_token: 'csrf-prueba' });
+    httpMock
+      .expectOne('/api/v1/auth/refresh/')
+      .flush({ detail: 'Sesión inválida' }, { status: 401, statusText: 'Unauthorized' });
+
+    httpMock.expectNone('/api/v1/auth/me/');
+    expect(results).toEqual([false]);
+    expect(service.isAuthenticated()).toBe(false);
+  });
+
+  it('debe limpiar la sesión si no se puede obtener el usuario', () => {
+    const results: boolean[] = [];
+
+    service.restoreSession().subscribe((result) => results.push(result));
+
+    expectRefresh();
+    httpMock.expectOne('/api/v1/auth/me/').flush(null, { status: 500, statusText: 'Error' });
+
+    expect(results).toEqual([false]);
+    expect(service.getAccessToken()).toBeNull();
+  });
 });
