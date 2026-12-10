@@ -1,0 +1,215 @@
+<section class="form-page">
+  <nav class="breadcrumb" aria-label="Ruta de navegación">
+    <a routerLink="/models">Modelos</a>
+    <span aria-hidden="true">›</span>
+
+    @if (isEdit() && model(); as currentModel) {
+      <a [routerLink]="cancelLink()">{{ currentModel.name }}</a>
+      <span aria-hidden="true">›</span>
+    }
+
+    <span aria-current="page">
+      {{ isEdit() ? 'Editar modelo' : 'Registrar modelo' }}
+    </span>
+  </nav>
+
+  <header class="page-header">
+    <h1>{{ isEdit() ? 'Editar modelo' : 'Registrar modelo' }}</h1>
+
+    <p>
+      {{
+        isEdit()
+          ? 'Modifica la información general del modelo.'
+          : 'Completa la información para registrar un modelo en BioGestor.'
+      }}
+    </p>
+  </header>
+
+  @switch (loadState()) {
+    @case ('loading') {
+      <div class="card state-card">
+        <p>Cargando modelo...</p>
+      </div>
+    }
+
+    @case ('not-found') {
+      <div class="card state-card">
+        <p>No se encontró el modelo solicitado.</p>
+        <a routerLink="/models" class="btn-secondary"> Volver al catálogo </a>
+      </div>
+    }
+
+    @case ('error') {
+      <div class="card state-card" role="alert">
+        <p>No se pudo cargar el modelo.</p>
+
+        <button type="button" class="btn-secondary" (click)="loadModel()">Reintentar</button>
+      </div>
+    }
+  }
+
+  <form
+    class="form-layout"
+    [formGroup]="form"
+    (ngSubmit)="save()"
+    [hidden]="isEdit() && loadState() !== 'ready'"
+    novalidate
+  >
+    <div class="form-main">
+      <section class="card form-card" aria-labelledby="basic-title">
+        <h2 id="basic-title">Información básica</h2>
+
+        <div class="field">
+          <label for="name"> Nombre del modelo <span class="required">*</span> </label>
+
+          <input
+            id="name"
+            type="text"
+            formControlName="name"
+            placeholder="Ej.: AquaVoice"
+            [class.invalid]="errorFor('name')"
+          />
+
+          @if (errorFor('name'); as message) {
+            <p class="field-error">{{ message }}</p>
+          }
+        </div>
+
+        <div class="field">
+          <label for="slug"> Identificador (slug) <span class="required">*</span> </label>
+
+          <input
+            id="slug"
+            type="text"
+            class="mono"
+            formControlName="slug"
+            placeholder="aquavoice"
+            aria-describedby="slug-hint"
+            [class.invalid]="errorFor('slug')"
+          />
+
+          <p id="slug-hint" class="field-hint">
+            Identificador único y permanente. Utiliza minúsculas, números y guiones.
+          </p>
+
+          @if (errorFor('slug'); as message) {
+            <p class="field-error">{{ message }}</p>
+          }
+        </div>
+
+        <div class="field-row">
+          <div class="field">
+            <label for="type"> Tipo de modelo <span class="required">*</span> </label>
+
+            <select id="type" formControlName="type" [class.invalid]="errorFor('type')">
+              <option value="" disabled>Selecciona un tipo...</option>
+
+              @for (option of typeOptions; track option[0]) {
+                <option [value]="option[0]">
+                  {{ option[1] }}
+                </option>
+              }
+            </select>
+
+            @if (errorFor('type'); as message) {
+              <p class="field-error">{{ message }}</p>
+            }
+          </div>
+
+          <div class="field">
+            <label for="category">Categoría</label>
+
+            <select id="category" formControlName="category" [class.invalid]="errorFor('category')">
+              <option value="">Sin categoría</option>
+
+              @for (option of categoryOptions; track option[0]) {
+                <option [value]="option[0]">
+                  {{ option[1] }}
+                </option>
+              }
+            </select>
+
+            @if (errorFor('category'); as message) {
+              <p class="field-error">{{ message }}</p>
+            }
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="owner_id">Responsable</label>
+
+          <select
+            id="owner_id"
+            formControlName="owner_id"
+            aria-describedby="owner-hint"
+            [class.invalid]="errorFor('owner_id')"
+          >
+            <option [ngValue]="null">
+              {{ ownersState() === 'loading' ? 'Cargando usuarios...' : 'Sin asignar' }}
+            </option>
+
+            @for (owner of owners(); track owner.id) {
+              <option [ngValue]="owner.id">
+                {{ owner.name }}
+              </option>
+            }
+          </select>
+
+          @if (errorFor('owner_id'); as message) {
+            <p class="field-error">{{ message }}</p>
+          }
+
+          <p id="owner-hint" class="field-hint">
+            @if (ownersState() === 'error') {
+              No se pudo cargar la lista de usuarios.
+            } @else if (ownersState() === 'ready' && owners().length === 0) {
+              No hay usuarios disponibles.
+            } @else {
+              Usuario responsable del modelo.
+            }
+          </p>
+        </div>
+
+        <div class="field">
+          <label for="description">Descripción</label>
+
+          <textarea
+            id="description"
+            rows="5"
+            formControlName="description"
+            placeholder="Describe el propósito y las características del modelo..."
+            [class.invalid]="errorFor('description')"
+          ></textarea>
+
+          @if (errorFor('description'); as message) {
+            <p class="field-error">{{ message }}</p>
+          }
+        </div>
+      </section>
+    </div>
+
+    <aside class="form-side">
+      <section class="card form-card actions-card">
+        <h2>Acciones</h2>
+
+        @if (submitError(); as message) {
+          <p class="submit-error" role="alert">{{ message }}</p>
+        }
+
+        <button type="submit" class="btn-primary" [disabled]="saving()">
+          {{ saving() ? 'Guardando...' : isEdit() ? 'Guardar cambios' : 'Registrar modelo' }}
+        </button>
+
+        <a [routerLink]="cancelLink()" class="btn-secondary"> Cancelar </a>
+
+        <p class="hint">
+          @if (isEdit()) {
+            Los cambios no modifican las versiones registradas.
+          } @else {
+            Podrás registrar versiones del modelo posteriormente.
+          }
+        </p>
+      </section>
+    </aside>
+  </form>
+</section>

@@ -15,6 +15,7 @@ describe('App', () => {
   const authServiceMock = {
     restoreSession: vi.fn(),
     user: () => null,
+    canManageModels: () => false,
   };
 
   beforeEach(async () => {

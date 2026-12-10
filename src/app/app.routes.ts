@@ -2,6 +2,8 @@ import { Routes } from '@angular/router';
 
 import { authGuard } from './core/auth/auth.guard';
 
+import { modelManagementGuard } from './core/auth/model-management.guard';
+
 export const routes: Routes = [
   {
     path: 'login',
@@ -55,6 +57,27 @@ export const routes: Routes = [
         loadComponent: () =>
           import('./features/models/pages/model-list/model-list').then((m) => m.ModelList),
       },
+      {
+        path: 'models/new',
+        canActivate: [modelManagementGuard],
+        loadComponent: () =>
+          import('./features/models/pages/model-form/model-form').then((m) => m.ModelForm),
+      },
+      {
+        path: 'models/:id/edit',
+        canActivate: [modelManagementGuard],
+        loadComponent: () =>
+          import('./features/models/pages/model-form/model-form').then((m) => m.ModelForm),
+      },
+      {
+        path: 'models/:id/versions/new',
+        canActivate: [modelManagementGuard],
+        loadComponent: () =>
+          import('./features/models/pages/model-version-form/model-version-form').then(
+            (m) => m.ModelVersionForm,
+          ),
+      },
+
       {
         path: 'models/:id',
         loadComponent: () =>

@@ -1,0 +1,314 @@
+<section class="form-page">
+  <nav class="breadcrumb" aria-label="Ruta de navegación">
+    <a routerLink="/models">Modelos</a>
+    <span aria-hidden="true">›</span>
+
+    @if (model(); as currentModel) {
+      <a [routerLink]="cancelLink()">{{ currentModel.name }}</a>
+      <span aria-hidden="true">›</span>
+    }
+
+    <span aria-current="page">Nueva versión</span>
+  </nav>
+
+  <header class="page-header">
+    <h1>Registrar nueva versión</h1>
+    <p>Registra el artefacto y las versiones de datasets utilizados por el modelo.</p>
+  </header>
+
+  @switch (loadState()) {
+    @case ('loading') {
+      <div class="card state-card">
+        <p>Cargando modelo...</p>
+      </div>
+    }
+
+    @case ('not-found') {
+      <div class="card state-card">
+        <p>No se encontró el modelo solicitado.</p>
+
+        <a routerLink="/models" class="btn-secondary"> Volver al catálogo </a>
+      </div>
+    }
+
+    @case ('error') {
+      <div class="card state-card" role="alert">
+        <p>No se pudo cargar el modelo.</p>
+
+        <button type="button" class="btn-secondary" (click)="loadModel()">Reintentar</button>
+      </div>
+    }
+  }
+
+  <form
+    class="form-layout"
+    [formGroup]="form"
+    [hidden]="loadState() !== 'ready'"
+    (ngSubmit)="save()"
+    novalidate
+  >
+    <div class="form-main">
+      <section class="card form-card">
+        <h2>Información de la versión</h2>
+
+        <div class="field">
+          <label for="version_number"> Número de versión <span class="required">*</span> </label>
+
+          <input
+            id="version_number"
+            type="number"
+            min="1"
+            max="2147483647"
+            step="1"
+            formControlName="version_number"
+            placeholder="Ej.: 1"
+            [class.invalid]="errorFor('version_number')"
+          />
+
+          <p class="field-hint">Número entero positivo y único dentro del modelo.</p>
+
+          @if (errorFor('version_number'); as message) {
+            <p class="field-error">{{ message }}</p>
+          }
+        </div>
+      </section>
+
+      <section class="card form-card">
+        <h2>Referencia del artefacto</h2>
+
+        <div class="field">
+          <label for="artifact_uri">
+            URI de almacenamiento S3
+            <span class="required">*</span>
+          </label>
+
+          <input
+            id="artifact_uri"
+            type="text"
+            class="mono"
+            formControlName="artifact_uri"
+            placeholder="s3://bucket/models/modelo/v1/model.bin"
+            [class.invalid]="errorFor('artifact_uri')"
+          />
+
+          <p class="field-hint">
+            Referencia al objeto específico de esta versión. No se cargará el archivo desde este
+            formulario.
+          </p>
+
+          @if (errorFor('artifact_uri'); as message) {
+            <p class="field-error">{{ message }}</p>
+          }
+        </div>
+
+        <div class="field">
+          <label for="checksum"> Checksum SHA-256 <span class="required">*</span> </label>
+
+          <input
+            id="checksum"
+            type="text"
+            class="mono"
+            formControlName="checksum"
+            placeholder="Huella hexadecimal de 64 caracteres"
+            [class.invalid]="errorFor('checksum')"
+          />
+
+          <p class="field-hint">Huella SHA-256 del artefacto proporcionada por el publicador.</p>
+
+          @if (errorFor('checksum'); as message) {
+            <p class="field-error">{{ message }}</p>
+          }
+        </div>
+      </section>
+
+      <section class="card form-card">
+        <h2>Datasets vinculados</h2>
+
+        <p class="section-description">
+          Selecciona las versiones exactas de los datasets utilizados durante el entrenamiento,
+          validación o prueba.
+        </p>
+
+        @if (datasetsLoading()) {
+          <p class="hint">Cargando datasets...</p>
+        }
+
+        @if (datasetsError(); as message) {
+          <p class="field-error">{{ message }}</p>
+
+          <button
+            type="button"
+            class="btn-secondary"
+            (click)="loadDatasets(nextDatasetPage() ?? 1)"
+          >
+            Reintentar
+          </button>
+        }
+
+        @if (!datasetsLoading() && !datasetsError() && datasets().length === 0) {
+          <p class="hint">No hay datasets registrados en BioGestor.</p>
+        }
+
+        <div class="usage-list" formArrayName="dataset_usages">
+          @for (usage of usages.controls; track usage; let i = $index) {
+            <div class="usage-card" [formGroupName]="i">
+              <header class="usage-header">
+                <h3>Dataset {{ i + 1 }}</h3>
+
+                <button
+                  type="button"
+                  class="btn-link-danger"
+                  [attr.aria-label]="'Eliminar dataset ' + (i + 1)"
+                  [disabled]="saving()"
+                  (click)="removeUsage(i)"
+                >
+                  Eliminar
+                </button>
+              </header>
+
+              <div class="field">
+                <label [for]="'dataset-' + i"> Dataset <span class="required">*</span> </label>
+
+                <select
+                  [id]="'dataset-' + i"
+                  formControlName="dataset_id"
+                  (change)="onDatasetChange(usage)"
+                  [class.invalid]="usageError(i, 'dataset_id')"
+                >
+                  <option [ngValue]="null">Selecciona un dataset...</option>
+
+                  @for (dataset of datasets(); track dataset.id) {
+                    <option [ngValue]="dataset.id">{{ dataset.name }} (#{{ dataset.id }})</option>
+                  }
+                </select>
+
+                @if (usageError(i, 'dataset_id'); as message) {
+                  <p class="field-error">{{ message }}</p>
+                }
+              </div>
+
+              <div class="field-row">
+                <div class="field">
+                  <label [for]="'version-' + i">
+                    Versión del dataset
+                    <span class="required">*</span>
+                  </label>
+
+                  <select
+                    [id]="'version-' + i"
+                    formControlName="dataset_version_id"
+                    [class.invalid]="usageError(i, 'dataset_version_id')"
+                  >
+                    <option value="">Selecciona una versión...</option>
+
+                    @for (version of usageState(usage)?.versions ?? []; track version.id) {
+                      <option [value]="version.id">Versión {{ version.version_number }}</option>
+                    }
+                  </select>
+
+                  @if (usageState(usage); as state) {
+                    @if (state.loading) {
+                      <p class="hint">Cargando versiones...</p>
+                    } @else if (state.error) {
+                      <p class="field-error">{{ state.error }}</p>
+
+                      <button
+                        type="button"
+                        class="btn-add-field"
+                        (click)="loadDatasetVersions(usage, state.nextCursor ?? undefined)"
+                      >
+                        Reintentar
+                      </button>
+                    } @else if (
+                      usage.controls.dataset_id.value !== null && state.versions.length === 0
+                    ) {
+                      <p class="hint">Este dataset no tiene versiones registradas.</p>
+                    }
+
+                    @if (state.nextCursor && !state.error) {
+                      <button
+                        type="button"
+                        class="btn-add-field"
+                        [disabled]="state.loading"
+                        (click)="loadMoreVersions(usage)"
+                      >
+                        Cargar más versiones
+                      </button>
+                    }
+                  }
+
+                  @if (usageError(i, 'dataset_version_id'); as message) {
+                    <p class="field-error">{{ message }}</p>
+                  }
+                </div>
+
+                <div class="field">
+                  <label [for]="'usage-' + i"> Tipo de uso <span class="required">*</span> </label>
+
+                  <select
+                    [id]="'usage-' + i"
+                    formControlName="usage_type"
+                    [class.invalid]="usageError(i, 'usage_type')"
+                  >
+                    @for (option of usageOptions; track option[0]) {
+                      <option [value]="option[0]">
+                        {{ option[1] }}
+                      </option>
+                    }
+                  </select>
+
+                  @if (usageError(i, 'usage_type'); as message) {
+                    <p class="field-error">{{ message }}</p>
+                  }
+                </div>
+              </div>
+            </div>
+          }
+        </div>
+
+        @if (nextDatasetPage() && !datasetsError()) {
+          <button
+            type="button"
+            class="btn-add-field"
+            [disabled]="datasetsLoading()"
+            (click)="loadMoreDatasets()"
+          >
+            Cargar más datasets
+          </button>
+        }
+
+        <button type="button" class="btn-add-field" [disabled]="saving()" (click)="addUsage()">
+          + Vincular otro dataset
+        </button>
+
+        @if (usagesError(); as message) {
+          <p class="field-error" role="alert">{{ message }}</p>
+        }
+
+        <p class="field-hint">
+          Debes incluir al menos una versión de dataset utilizada para entrenamiento.
+        </p>
+      </section>
+    </div>
+
+    <aside class="form-side">
+      <section class="card form-card actions-card">
+        <h2>Acciones</h2>
+
+        @if (submitError(); as message) {
+          <p class="submit-error" role="alert">{{ message }}</p>
+        }
+
+        <button type="submit" class="btn-primary" [disabled]="saving()">
+          {{ saving() ? 'Registrando...' : 'Registrar versión' }}
+        </button>
+
+        <a [routerLink]="cancelLink()" class="btn-secondary"> Cancelar </a>
+
+        <p class="hint">
+          La información original de la versión será inmutable después de su registro.
+        </p>
+      </section>
+    </aside>
+  </form>
+</section>

@@ -164,4 +164,62 @@ describe('DatasetService', () => {
 
     expect(completed).toBe(true);
   });
+
+  it('should list versions of a dataset', () => {
+    const datasetId = 42;
+
+    const response = {
+      items: [
+        {
+          id: 'dataset-version-uuid',
+          dataset_id: datasetId,
+          version_number: 1,
+          storage_uri: 's3://biogestor-seed/datasets/42/v1/manifest.json',
+          checksum: 'a'.repeat(64),
+          metadata: {},
+          created_by_id: 1,
+          created_at: '2026-12-10T00:00:00Z',
+        },
+      ],
+      next_cursor: null,
+    };
+
+    service.listVersions(datasetId).subscribe((page) => {
+      expect(page).toEqual(response);
+    });
+
+    const req = http.expectOne(
+      (request) =>
+        request.url === `/api/v1/datasets/${datasetId}/versions/` &&
+        request.params.get('limit') === '20',
+    );
+
+    expect(req.request.method).toBe('GET');
+
+    req.flush(response);
+  });
+
+  it('should list dataset versions using a cursor', () => {
+    const datasetId = 42;
+    const cursor = 'next-page-cursor';
+
+    service.listVersions(datasetId, cursor).subscribe((page) => {
+      expect(page.items).toEqual([]);
+      expect(page.next_cursor).toBeNull();
+    });
+
+    const req = http.expectOne(
+      (request) =>
+        request.url === `/api/v1/datasets/${datasetId}/versions/` &&
+        request.params.get('limit') === '20' &&
+        request.params.get('cursor') === cursor,
+    );
+
+    expect(req.request.method).toBe('GET');
+
+    req.flush({
+      items: [],
+      next_cursor: null,
+    });
+  });
 });

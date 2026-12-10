@@ -2,9 +2,11 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
+import { signal } from '@angular/core';
 
 import { MlModel, ModelVersionPage } from '../../models/ml-model';
 import { ModelDetail } from './model-detail';
+import { AuthService } from '../../../../core/auth/auth.service';
 
 const MODEL_ID = '6f1c2a4e-8b1d-4c3a-9e2f-1a2b3c4d5e6f';
 const MODEL_URL = `/api/v1/models/${MODEL_ID}/`;
@@ -49,10 +51,19 @@ describe('ModelDetail', () => {
     next_cursor: cursor,
   });
 
+  const canManageModels = signal(false);
+
   beforeEach(async () => {
+    canManageModels.set(false);
+
     await TestBed.configureTestingModule({
       imports: [ModelDetail],
-      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        { provide: AuthService, useValue: { canManageModels } },
+      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(ModelDetail);
@@ -94,6 +105,11 @@ describe('ModelDetail', () => {
     return buttons.find((item) => item.textContent?.trim() === label);
   }
 
+  function link(label: string): HTMLAnchorElement | undefined {
+    const links: HTMLAnchorElement[] = Array.from(fixture.nativeElement.querySelectorAll('a'));
+    return links.find((item) => item.textContent?.trim() === label);
+  }
+
   it('should show a loading message while the model is requested', () => {
     expect(text()).toContain('Cargando modelo...');
 
@@ -112,6 +128,24 @@ describe('ModelDetail', () => {
     expect(text()).toContain('Clasificación');
     expect(text()).toContain('Computacional');
     expect(text()).toContain('Clasifica cantos de aves.');
+  });
+
+  it('should hide management links without permission', () => {
+    respondModel();
+    respondVersions(versionPage(null, []));
+
+    expect(link('Editar modelo')).toBeUndefined();
+    expect(link('+ Nueva versión')).toBeUndefined();
+  });
+
+  it('should show management links with permission', () => {
+    canManageModels.set(true);
+    fixture.detectChanges();
+    respondModel();
+    respondVersions(versionPage(null, []));
+
+    expect(link('Editar modelo')?.getAttribute('href')).toBe(`/models/${MODEL_ID}/edit`);
+    expect(link('+ Nueva versión')?.getAttribute('href')).toBe(`/models/${MODEL_ID}/versions/new`);
   });
 
   it('should show placeholders for the omitted optional fields', () => {

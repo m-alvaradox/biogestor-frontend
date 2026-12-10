@@ -8,6 +8,13 @@
   margin: 0 auto;
 }
 
+.page-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+}
+
 .catalog-card {
   overflow: hidden;
 }
@@ -101,6 +108,12 @@ td {
 }
 
 @media (max-width: 768px) {
+  .page-header {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 16px;
+  }
+
   table {
     min-width: 720px;
   }

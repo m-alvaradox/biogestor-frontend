@@ -21,6 +21,19 @@
   }
 }
 
+.detail-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
 .detail-card {
   margin-bottom: 24px;
 }
@@ -151,6 +164,11 @@ td {
 }
 
 @media (max-width: 768px) {
+  .detail-header {
+    flex-direction: column;
+    gap: 16px;
+  }
+
   table {
     min-width: 720px;
   }

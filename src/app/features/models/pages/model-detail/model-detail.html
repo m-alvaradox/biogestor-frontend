@@ -17,11 +17,19 @@
     </div>
   } @else if (model(); as model) {
     <header class="page-header detail-header">
-      <h1>{{ model.name }}</h1>
-      <p class="header-meta">
-        Responsable: {{ ownerName() }} · Registrado el
-        {{ model.created_at | date: 'dd/MM/yyyy' }}
-      </p>
+      <div>
+        <h1>{{ model.name }}</h1>
+        <p class="header-meta">
+          Responsable: {{ ownerName() }} · Registrado el
+          {{ model.created_at | date: 'dd/MM/yyyy' }}
+        </p>
+      </div>
+
+      <div class="header-actions">
+        @if (canManageModels()) {
+          <a [routerLink]="['/models', model.id, 'edit']" class="btn-secondary"> Editar modelo </a>
+        }
+      </div>
     </header>
 
     <section class="card detail-card" aria-labelledby="info-title">
@@ -43,6 +51,11 @@
     <section class="card versions-card" aria-labelledby="versions-title">
       <div class="versions-header">
         <h2 id="versions-title">Historial de versiones</h2>
+        @if (canManageModels()) {
+          <a [routerLink]="['/models', model.id, 'versions', 'new']" class="btn-primary">
+            + Nueva versión
+          </a>
+        }
         <select
           class="status-filter"
           aria-label="Filtrar versiones por estado"

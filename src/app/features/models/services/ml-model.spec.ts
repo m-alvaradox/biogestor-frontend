@@ -118,4 +118,101 @@ describe('MlModelService', () => {
     expect(loadErrorMessage(forbiddenWithoutDetail, 'Fallo')).toContain('no tiene permiso');
     expect(loadErrorMessage(serverError, 'Fallo')).toBe('Fallo');
   });
+
+  it('should create a model', () => {
+    const payload = {
+      slug: 'aquavoice',
+      name: 'AquaVoice',
+      type: 'classification' as const,
+    };
+
+    const response = {
+      ...payload,
+      id: 'model-uuid',
+      created_at: '2026-12-10T00:00:00Z',
+    };
+
+    service.create(payload).subscribe((model) => {
+      expect(model).toEqual(response);
+    });
+
+    const req = http.expectOne('/api/v1/models/');
+
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual(payload);
+
+    req.flush(response, {
+      status: 201,
+      statusText: 'Created',
+    });
+  });
+
+  it('should update an existing model', () => {
+    const id = 'model-uuid';
+    const payload = {
+      name: 'AquaVoice Updated',
+    };
+
+    const response = {
+      id,
+      slug: 'aquavoice',
+      name: payload.name,
+      type: 'classification',
+      created_at: '2026-12-10T00:00:00Z',
+    };
+
+    service.update(id, payload).subscribe((model) => {
+      expect(model.name).toBe(payload.name);
+    });
+
+    const req = http.expectOne(`/api/v1/models/${id}/`);
+
+    expect(req.request.method).toBe('PATCH');
+    expect(req.request.body).toEqual(payload);
+
+    req.flush(response);
+  });
+
+  it('should create a model version', () => {
+    const modelId = 'model-uuid';
+
+    const payload = {
+      version_number: 1,
+      artifact_uri: 's3://biogestor-seed/models/aquavoice/v1/model.bin',
+      checksum: 'a'.repeat(64),
+      dataset_usages: [
+        {
+          dataset_version_id: 'dataset-version-uuid',
+          usage_type: 'training' as const,
+        },
+      ],
+    };
+
+    const response = {
+      ...payload,
+      id: 'version-uuid',
+      model_id: modelId,
+      status: 'experimental',
+      metrics: {},
+      parameters: {},
+      created_by_id: 1,
+      created_at: '2026-12-10T00:00:00Z',
+    };
+
+    service.createVersion(modelId, payload).subscribe((version) => {
+      expect(version.id).toBe(response.id);
+      expect(version.version_number).toBe(1);
+      expect(version.dataset_usages).toEqual(payload.dataset_usages);
+    });
+
+    const req = http.expectOne(`/api/v1/models/${modelId}/versions/`);
+
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual(payload);
+
+    req.flush(response, {
+      status: 201,
+      statusText: 'Created',
+    });
+  });
 });
