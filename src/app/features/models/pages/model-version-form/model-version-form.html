@@ -159,6 +159,7 @@
                   type="button"
                   class="btn-link-danger"
                   [attr.aria-label]="'Eliminar dataset ' + (i + 1)"
+                  [disabled]="saving()"
                   (click)="removeUsage(i)"
                 >
                   Eliminar
@@ -276,7 +277,7 @@
           </button>
         }
 
-        <button type="button" class="btn-add-field" (click)="addUsage()">
+        <button type="button" class="btn-add-field" [disabled]="saving()" (click)="addUsage()">
           + Vincular otro dataset
         </button>
 
