@@ -41,16 +41,18 @@ El archivo `proxy.conf.json` redirige las solicitudes `/api/**` al backend en `h
 
 ## Rutas disponibles
 
-| Ruta                                                                                 | Pantalla                                                          |
-| ------------------------------------------------------------------------------------ | ----------------------------------------------------------------- |
-| `/login`                                                                             | Inicio de sesión                                                  |
-| `/dashboard`                                                                         | Panel principal                                                   |
-| `/datasets`                                                                          | Catálogo de datasets                                              |
-| `/datasets/new`                                                                      | Registro de un dataset                                            |
-| `/datasets/:id`                                                                      | Detalle de un dataset                                             |
-| `/datasets/:id/edit`                                                                 | Edición de un dataset                                             |
-| `/integrations`                                                                      | Prueba de integración del Sprint 0 (`/integration` redirige aquí) |
-| `/models`, `/model-versions`, `/experiments`, `/observations`, `/users`, `/settings` | Módulos provisionales                                             |
+| Ruta                                                                      | Pantalla                                                          |
+| ------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| `/login`                                                                  | Inicio de sesión                                                  |
+| `/dashboard`                                                              | Panel principal                                                   |
+| `/datasets`                                                               | Catálogo de datasets                                              |
+| `/datasets/new`                                                           | Registro de un dataset                                            |
+| `/datasets/:id`                                                           | Detalle de un dataset                                             |
+| `/datasets/:id/edit`                                                      | Edición de un dataset                                             |
+| `/models`                                                                 | Catálogo de modelos                                               |
+| `/models/:id`                                                             | Detalle de un modelo                                              |
+| `/integrations`                                                           | Prueba de integración del Sprint 0 (`/integration` redirige aquí) |
+| `/model-versions`, `/experiments`, `/observations`, `/users`, `/settings` | Módulos provisionales                                             |
 
 La ruta `/` redirige a `/dashboard`. Las rutas desconocidas también redirigen al dashboard.
 
@@ -60,17 +62,20 @@ Las funcionalidades que dependen de Django requieren el backend activo en el pue
 
 El frontend utiliza los siguientes endpoints principales:
 
-| Método   | Endpoint                | Uso                              |
-| -------- | ----------------------- | -------------------------------- |
-| `GET`    | `/api/v1/auth/csrf/`    | Inicializa la protección CSRF    |
-| `POST`   | `/api/v1/auth/login/`   | Inicia sesión                    |
-| `POST`   | `/api/v1/auth/logout/`  | Cierra sesión                    |
-| `GET`    | `/api/v1/datasets/`     | Lista datasets                   |
-| `POST`   | `/api/v1/datasets/`     | Crea un dataset                  |
-| `GET`    | `/api/v1/datasets/:id/` | Obtiene un dataset               |
-| `PATCH`  | `/api/v1/datasets/:id/` | Actualiza un dataset             |
-| `DELETE` | `/api/v1/datasets/:id/` | Elimina un dataset               |
-| `GET`    | `/api/v1/users/`        | Lista investigadores disponibles |
+| Método   | Endpoint                       | Uso                              |
+| -------- | ------------------------------ | -------------------------------- |
+| `GET`    | `/api/v1/auth/csrf/`           | Inicializa la protección CSRF    |
+| `POST`   | `/api/v1/auth/login/`          | Inicia sesión                    |
+| `POST`   | `/api/v1/auth/logout/`         | Cierra sesión                    |
+| `GET`    | `/api/v1/datasets/`            | Lista datasets                   |
+| `POST`   | `/api/v1/datasets/`            | Crea un dataset                  |
+| `GET`    | `/api/v1/datasets/:id/`        | Obtiene un dataset               |
+| `PATCH`  | `/api/v1/datasets/:id/`        | Actualiza un dataset             |
+| `DELETE` | `/api/v1/datasets/:id/`        | Elimina un dataset               |
+| `GET`    | `/api/v1/users/`               | Lista investigadores disponibles |
+| `GET`    | `/api/v1/models/`              | Lista modelos                    |
+| `GET`    | `/api/v1/models/:id/`          | Obtiene un modelo                |
+| `GET`    | `/api/v1/models/:id/versions/` | Lista las versiones de un modelo |
 
 ## Autenticación
 
@@ -162,6 +167,25 @@ La lista y el detalle muestran un diálogo de confirmación antes de eliminar.
 - Los errores 404, 400, 403 y 409 presentan mensajes específicos cuando corresponda.
 - La tabla actualiza su lista local después de una eliminación correcta.
 
+## Catálogo de modelos
+
+La página `/models` obtiene `GET /api/v1/models/` con `MlModelService.list()`.
+
+- Muestra nombre, slug, tipo, categoría, responsable y fecha de registro.
+- El nombre del responsable se obtiene de `/api/v1/users/` a partir de `owner_id`; si no está disponible se muestra “—”.
+- Pagina por cursor: muestra 20 modelos y el botón “Cargar más” usa `next_cursor`.
+- Incluye estados de carga, error con reintento y catálogo vacío.
+- La API de modelos requiere un perfil administrador; ante un 403 se muestra el mensaje devuelto por la API.
+
+## Detalle de modelo
+
+La página `/models/:id` obtiene `GET /api/v1/models/:id/` y el historial con `GET /api/v1/models/:id/versions/`.
+
+- Muestra nombre, responsable, fecha de registro, slug, tipo, categoría y descripción.
+- El historial muestra versión, algoritmo, estado, fecha, métricas y uso de datasets por tipo.
+- Permite filtrar las versiones por estado; el filtro se conserva al cargar más versiones.
+- Incluye estados de carga, no encontrado y error con reintento, tanto para el modelo como para el historial.
+
 ## Prueba de integración Sprint 0
 
 La ruta `/integrations` permite verificar la comunicación con el backend mediante la pantalla de integración del Sprint 0.
@@ -194,6 +218,12 @@ src/app/
 │   │   ├── pages/dataset-list/
 │   │   ├── pages/dataset-detail/
 │   │   ├── pages/dataset-form/
+│   │   └── services/
+│   ├── models/
+│   │   ├── components/
+│   │   ├── models/
+│   │   ├── pages/model-list/
+│   │   ├── pages/model-detail/
 │   │   └── services/
 │   ├── users/services/
 │   └── integration/
