@@ -240,6 +240,10 @@ export class ModelVersionForm implements OnInit {
   }
 
   addUsage(): void {
+    if (this.saving()) {
+      return;
+    }
+
     const usage: UsageGroup = this.fb.group({
       dataset_id: [null as number | null, Validators.required],
       dataset_version_id: ['', Validators.required],
@@ -257,6 +261,10 @@ export class ModelVersionForm implements OnInit {
   }
 
   removeUsage(index: number): void {
+    if (this.saving()) {
+      return;
+    }
+
     const usage = this.usages.at(index);
 
     if (!usage) {
@@ -458,13 +466,16 @@ export class ModelVersionForm implements OnInit {
     };
 
     this.saving.set(true);
+    this.form.disable({ emitEvent: false });
 
     this.modelService.createVersion(this.id(), payload).subscribe({
       next: () => {
+        this.form.enable({ emitEvent: false });
         this.saving.set(false);
         void this.router.navigate(['/models', this.id()]);
       },
       error: (response: HttpErrorResponse) => {
+        this.form.enable({ emitEvent: false });
         this.saving.set(false);
         this.handleError(response);
       },
