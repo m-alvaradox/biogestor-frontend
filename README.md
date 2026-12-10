@@ -50,7 +50,10 @@ El archivo `proxy.conf.json` redirige las solicitudes `/api/**` al backend en `h
 | `/datasets/:id`                                                           | Detalle de un dataset                                             |
 | `/datasets/:id/edit`                                                      | Edición de un dataset                                             |
 | `/models`                                                                 | Catálogo de modelos                                               |
+| `/models/new`                                                             | Registro de un modelo                                             |
 | `/models/:id`                                                             | Detalle de un modelo                                              |
+| `/models/:id/edit`                                                        | Edición de un modelo                                              |
+| `/models/:id/versions/new`                                                | Registro de una versión de modelo                                 |
 | `/integrations`                                                           | Prueba de integración del Sprint 0 (`/integration` redirige aquí) |
 | `/model-versions`, `/experiments`, `/observations`, `/users`, `/settings` | Módulos provisionales                                             |
 
@@ -62,20 +65,24 @@ Las funcionalidades que dependen de Django requieren el backend activo en el pue
 
 El frontend utiliza los siguientes endpoints principales:
 
-| Método   | Endpoint                       | Uso                              |
-| -------- | ------------------------------ | -------------------------------- |
-| `GET`    | `/api/v1/auth/csrf/`           | Inicializa la protección CSRF    |
-| `POST`   | `/api/v1/auth/login/`          | Inicia sesión                    |
-| `POST`   | `/api/v1/auth/logout/`         | Cierra sesión                    |
-| `GET`    | `/api/v1/datasets/`            | Lista datasets                   |
-| `POST`   | `/api/v1/datasets/`            | Crea un dataset                  |
-| `GET`    | `/api/v1/datasets/:id/`        | Obtiene un dataset               |
-| `PATCH`  | `/api/v1/datasets/:id/`        | Actualiza un dataset             |
-| `DELETE` | `/api/v1/datasets/:id/`        | Elimina un dataset               |
-| `GET`    | `/api/v1/users/`               | Lista investigadores disponibles |
-| `GET`    | `/api/v1/models/`              | Lista modelos                    |
-| `GET`    | `/api/v1/models/:id/`          | Obtiene un modelo                |
-| `GET`    | `/api/v1/models/:id/versions/` | Lista las versiones de un modelo |
+| Método   | Endpoint                         | Uso                              |
+| -------- | -------------------------------- | -------------------------------- |
+| `GET`    | `/api/v1/auth/csrf/`             | Inicializa la protección CSRF    |
+| `POST`   | `/api/v1/auth/login/`            | Inicia sesión                    |
+| `POST`   | `/api/v1/auth/logout/`           | Cierra sesión                    |
+| `GET`    | `/api/v1/datasets/`              | Lista datasets                   |
+| `POST`   | `/api/v1/datasets/`              | Crea un dataset                  |
+| `GET`    | `/api/v1/datasets/:id/`          | Obtiene un dataset               |
+| `GET`    | `/api/v1/datasets/:id/versions/` | Lista versiones de un dataset    |
+| `PATCH`  | `/api/v1/datasets/:id/`          | Actualiza un dataset             |
+| `DELETE` | `/api/v1/datasets/:id/`          | Elimina un dataset               |
+| `GET`    | `/api/v1/users/`                 | Lista investigadores disponibles |
+| `GET`    | `/api/v1/models/`                | Lista modelos                    |
+| `POST`   | `/api/v1/models/`                | Crea un modelo                   |
+| `GET`    | `/api/v1/models/:id/`            | Obtiene un modelo                |
+| `PATCH`  | `/api/v1/models/:id/`            | Actualiza un modelo              |
+| `GET`    | `/api/v1/models/:id/versions/`   | Lista las versiones de un modelo |
+| `POST`   | `/api/v1/models/:id/versions/`   | Registra una versión de modelo   |
 
 ## Autenticación
 
@@ -181,6 +188,7 @@ La página `/models` obtiene `GET /api/v1/models/` con `MlModelService.list()`.
 - Pagina por cursor: muestra 20 modelos y el botón “Cargar más” usa `next_cursor`.
 - Incluye estados de carga, error con reintento y catálogo vacío.
 - La API de modelos requiere un perfil administrador; ante un 403 se muestra el mensaje devuelto por la API.
+- El botón “Registrar modelo” se muestra únicamente al administrador.
 
 ## Detalle de modelo
 
@@ -188,8 +196,55 @@ La página `/models/:id` obtiene `GET /api/v1/models/:id/` y el historial con `G
 
 - Muestra nombre, responsable, fecha de registro, slug, tipo, categoría y descripción.
 - El historial muestra versión, algoritmo, estado, fecha, métricas y uso de datasets por tipo.
-- Permite filtrar las versiones por estado; el filtro se conserva al cargar más versiones.
+- Envía el filtro de estado a la API y lo conserva al cargar más versiones. Su funcionamiento efectivo depende de que el backend implemente el parámetro `status`.
+- El administrador puede acceder a las acciones “Editar modelo” y “Nueva versión”.
 - Incluye estados de carga, no encontrado y error con reintento, tanto para el modelo como para el historial.
+
+## Registro y edición de modelos
+
+Las rutas `/models/new` y `/models/:id/edit` utilizan `ModelForm` y Reactive Forms.
+
+- Permite registrar nombre, identificador (slug), tipo, categoría, responsable y descripción.
+- El responsable se selecciona a partir de `GET /api/v1/users/`; si la consulta falla, se deshabilita el selector.
+- Valida campos obligatorios, longitudes y el formato del slug (minúsculas, números y guiones entre bloques).
+- El slug es único y permanece deshabilitado durante la edición.
+- Crea mediante `POST /api/v1/models/` y actualiza mediante `PATCH /api/v1/models/:id/`, sin modificar las versiones existentes.
+- Muestra los errores de la API, incluidos los conflictos por slug duplicado y los errores de validación por campo.
+- Bloquea los controles durante el guardado y evita envíos simultáneos.
+
+Después de guardar, el usuario es redirigido al detalle del modelo.
+
+## Registro de versiones de modelos
+
+La ruta `/models/:id/versions/new` utiliza `ModelVersionForm` y registra versiones con `POST /api/v1/models/:id/versions/`.
+
+- Solicita un número entero positivo y único dentro del modelo, una referencia S3 y un checksum SHA-256 de 64 caracteres hexadecimales en minúsculas.
+- La URI debe identificar un objeto en un bucket autorizado por el backend e incluir el segmento `v<N>` correspondiente al número de versión antes del archivo.
+- Permite vincular versiones específicas de datasets como entrenamiento, validación o prueba.
+- Exige al menos una relación de entrenamiento y evita repetir la misma versión de dataset.
+- El catálogo del selector utiliza paginación por página (`page`); las versiones de datasets utilizan cursor (`items` y `next_cursor`, con 20 elementos por página).
+- Incluye estados de carga, vacío, error y reintento; descarta respuestas obsoletas si cambia el dataset seleccionado.
+- Muestra errores de validación y conflictos devueltos por el backend, y bloquea los controles durante el registro.
+
+El contrato de creación envía únicamente `version_number`, `artifact_uri`, `checksum` y `dataset_usages` (cada relación contiene `dataset_version_id` y `usage_type`). El identificador del dataset seleccionado se utiliza solo en el frontend para consultar sus versiones.
+
+Ejemplo de referencia para la versión 1, si el bucket está autorizado:
+
+```text
+s3://biogestor-seed/models/boxdetection/v1/model.bin
+```
+
+Los buckets permitidos se configuran en el backend mediante `BIOGESTOR_DATASET_VERSION_S3_BUCKETS`. El formulario registra referencias a artefactos; no realiza la carga de archivos a S3 ni verifica físicamente su contenido. Para artefactos reales se debe proporcionar el checksum del archivo correspondiente.
+
+La operación depende de los endpoints de S3-05 (PR [#38 del backend](https://github.com/m-alvaradox/biogestor-backend/pull/38)). Mientras no estén disponibles en `develop`, se requiere un backend que incluya esa funcionalidad para probar el flujo completo. Las versiones existentes no se editan desde este formulario.
+
+Después de registrar una versión, se navega al detalle del modelo para consultar el historial actualizado.
+
+## Permisos de gestión de modelos
+
+Las acciones de registro, edición y creación de versiones se muestran únicamente cuando `AuthService.canManageModels()` identifica el rol `administrator`.
+
+Las tres rutas de escritura utilizan `modelManagementGuard`, que redirige a `/login` si no hay sesión o a `/models` si el perfil no tiene permiso. La autorización efectiva se verifica en el backend; las restricciones del frontend complementan ese control.
 
 ## Prueba de integración Sprint 0
 
@@ -229,6 +284,8 @@ src/app/
 │   │   ├── models/
 │   │   ├── pages/model-list/
 │   │   ├── pages/model-detail/
+│   │   ├── pages/model-form/
+│   │   ├── pages/model-version-form/
 │   │   └── services/
 │   ├── users/services/
 │   └── integration/
