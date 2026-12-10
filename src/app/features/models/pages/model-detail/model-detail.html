@@ -26,7 +26,9 @@
       </div>
 
       <div class="header-actions">
-        <a [routerLink]="['/models', model.id, 'edit']" class="btn-secondary">Editar modelo</a>
+        @if (canManageModels()) {
+          <a [routerLink]="['/models', model.id, 'edit']" class="btn-secondary"> Editar modelo </a>
+        }
       </div>
     </header>
 
@@ -49,9 +51,11 @@
     <section class="card versions-card" aria-labelledby="versions-title">
       <div class="versions-header">
         <h2 id="versions-title">Historial de versiones</h2>
-        <a [routerLink]="['/models', model.id, 'versions', 'new']" class="btn-primary">
-          + Nueva versión
-        </a>
+        @if (canManageModels()) {
+          <a [routerLink]="['/models', model.id, 'versions', 'new']" class="btn-primary">
+            + Nueva versión
+          </a>
+        }
         <select
           class="status-filter"
           aria-label="Filtrar versiones por estado"

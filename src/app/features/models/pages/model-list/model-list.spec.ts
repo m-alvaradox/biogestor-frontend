@@ -2,9 +2,11 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
+import { signal } from '@angular/core';
 
 import { MlModel, MlModelPage } from '../../models/ml-model';
 import { ModelList } from './model-list';
+import { AuthService } from '../../../../core/auth/auth.service';
 
 const MODELS_URL = '/api/v1/models/';
 const USERS_URL = '/api/v1/users/';
@@ -31,10 +33,19 @@ describe('ModelList', () => {
     created_at: '2026-11-18T10:00:00.000Z',
   };
 
+  const canManageModels = signal(false);
+
   beforeEach(async () => {
+    canManageModels.set(false);
+
     await TestBed.configureTestingModule({
       imports: [ModelList],
-      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        { provide: AuthService, useValue: { canManageModels } },
+      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(ModelList);
@@ -65,6 +76,10 @@ describe('ModelList', () => {
 
   function loadMoreButton(): HTMLButtonElement | null {
     return fixture.nativeElement.querySelector('.load-more button');
+  }
+
+  function registerModelLink(): HTMLAnchorElement | null {
+    return fixture.nativeElement.querySelector('a[href="/models/new"]');
   }
 
   it('should show a loading message while the catalog is requested', () => {
@@ -114,6 +129,20 @@ describe('ModelList', () => {
     const link: HTMLAnchorElement = rows()[0].querySelector('a.model-name')!;
 
     expect(link.getAttribute('href')).toBe(`/models/${aquaVoice.id}`);
+  });
+
+  it('should show the registration action for administrators', () => {
+    canManageModels.set(true);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('a[href="/models/new"]')).not.toBeNull();
+  });
+
+  it('should hide the registration action without permission', () => {
+    canManageModels.set(false);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('a[href="/models/new"]')).toBeNull();
   });
 
   it('should append the next page when "Cargar más" is clicked', () => {

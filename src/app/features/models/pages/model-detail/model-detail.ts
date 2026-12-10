@@ -15,6 +15,7 @@ import {
   versionLabel,
 } from '../../models/ml-model-labels';
 import { MlModelService, loadErrorMessage } from '../../services/ml-model';
+import { AuthService } from '../../../../core/auth/auth.service';
 
 @Component({
   imports: [DatePipe, RouterLink, ModelStatusBadge],
@@ -25,6 +26,7 @@ import { MlModelService, loadErrorMessage } from '../../services/ml-model';
 export class ModelDetail implements OnInit {
   private readonly modelService = inject(MlModelService);
   private readonly userService = inject(UserService);
+  private readonly authService = inject(AuthService);
 
   readonly id = input.required<string>();
 
@@ -49,6 +51,8 @@ export class ModelDetail implements OnInit {
   readonly versionLabel = versionLabel;
   readonly metricsSummary = metricsSummary;
   readonly usageSummary = usageSummary;
+
+  readonly canManageModels = this.authService.canManageModels;
 
   ngOnInit(): void {
     this.load();
