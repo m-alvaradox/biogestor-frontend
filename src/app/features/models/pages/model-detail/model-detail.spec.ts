@@ -93,6 +93,21 @@ describe('ModelDetail', () => {
     fixture.detectChanges();
   }
 
+  it('should display catalog type and subtype independently from the category', () => {
+    respondModel({ ...model, type: null, type_id: 'neural-id', subtype_id: 'transformer-id' });
+    http.expectOne('/api/v1/catalogs/model_type/?include_inactive=true').flush({
+      items: [{ id: 'neural-id', name: 'Neuronal' }],
+    });
+    http.expectOne('/api/v1/catalogs/model_subtype/?include_inactive=true').flush({
+      items: [{ id: 'transformer-id', name: 'Transformer' }],
+    });
+    respondVersions(versionPage(null, []));
+
+    expect(text()).toContain('Neuronal');
+    expect(text()).toContain('Transformer');
+    expect(text()).toContain('Computacional');
+  });
+
   function failVersions(status: number): void {
     http.expectOne((req) => req.url === VERSIONS_URL).flush(null, { status, statusText: 'Error' });
     fixture.detectChanges();

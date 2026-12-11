@@ -47,7 +47,7 @@
                   <a [routerLink]="['/models', model.id]" class="model-name">{{ model.name }}</a>
                   <span class="model-slug">{{ model.slug }}</span>
                 </td>
-                <td>{{ typeLabel(model.type) }}</td>
+                <td>{{ typeLabel(model, modelTypes()) }}</td>
                 <td>{{ categoryLabel(model.category) }}</td>
                 <td>{{ ownerName(model) }}</td>
                 <td>{{ model.created_at | date: 'dd/MM/yyyy' }}</td>

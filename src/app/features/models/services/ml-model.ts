@@ -1,6 +1,6 @@
 import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Observable, map } from 'rxjs';
 import {
   MlModel,
   MlModelPage,
@@ -10,6 +10,8 @@ import {
   ModelVersionPage,
   ModelVersionStatus,
   ModelVersionCreatePayload,
+  ModelCatalogCategory,
+  ModelCatalogEntry,
 } from '../models/ml-model';
 
 const MODELS_URL = '/api/v1/models/';
@@ -36,6 +38,13 @@ function pageParams(cursor?: string): HttpParams {
 @Injectable({ providedIn: 'root' })
 export class MlModelService {
   private readonly http = inject(HttpClient);
+
+  listCatalog(category: ModelCatalogCategory): Observable<ModelCatalogEntry[]> {
+    const params = new HttpParams().set('include_inactive', true);
+    return this.http
+      .get<{ items: ModelCatalogEntry[] }>(`/api/v1/catalogs/${category}/`, { params })
+      .pipe(map(({ items }) => items));
+  }
 
   list(cursor?: string): Observable<MlModelPage> {
     return this.http.get<MlModelPage>(MODELS_URL, {

@@ -123,11 +123,12 @@ describe('MlModelService', () => {
     const payload = {
       slug: 'aquavoice',
       name: 'AquaVoice',
-      type: 'classification' as const,
+      type_id: 'neural-id',
     };
 
     const response = {
       ...payload,
+      type: null,
       id: 'model-uuid',
       created_at: '2026-12-10T00:00:00Z',
     };

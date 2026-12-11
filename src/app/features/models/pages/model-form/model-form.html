@@ -99,19 +99,38 @@
 
         <div class="field-row">
           <div class="field">
-            <label for="type"> Tipo de modelo <span class="required">*</span> </label>
+            <label for="type_id"> Tipo de modelo <span class="required">*</span> </label>
 
-            <select id="type" formControlName="type" [class.invalid]="errorFor('type')">
+            <select id="type_id" formControlName="type_id" [class.invalid]="errorFor('type_id')">
               <option value="" disabled>Selecciona un tipo...</option>
 
-              @for (option of typeOptions; track option[0]) {
-                <option [value]="option[0]">
-                  {{ option[1] }}
+              @for (option of typeOptions(); track option.id) {
+                <option [value]="option.id">
+                  {{ option.name }}{{ option.is_active ? '' : ' (inactivo)' }}
                 </option>
               }
             </select>
 
-            @if (errorFor('type'); as message) {
+            @if (errorFor('type_id'); as message) {
+              <p class="field-error">{{ message }}</p>
+            }
+          </div>
+
+          <div class="field">
+            <label for="subtype_id">Subtipo</label>
+            <select
+              id="subtype_id"
+              formControlName="subtype_id"
+              [class.invalid]="errorFor('subtype_id')"
+            >
+              <option value="">Sin subtipo</option>
+              @for (option of subtypeOptions(); track option.id) {
+                <option [value]="option.id">
+                  {{ option.name }}{{ option.is_active ? '' : ' (inactivo)' }}
+                </option>
+              }
+            </select>
+            @if (errorFor('subtype_id'); as message) {
               <p class="field-error">{{ message }}</p>
             }
           </div>
@@ -134,6 +153,13 @@
             }
           </div>
         </div>
+
+        @if (catalogState() === 'loading') {
+          <p class="field-hint" role="status">Cargando tipos y subtipos...</p>
+        } @else if (catalogState() === 'error') {
+          <p class="field-error" role="alert">No se pudieron cargar los tipos y subtipos.</p>
+          <button type="button" class="btn-secondary" (click)="loadCatalog()">Reintentar</button>
+        }
 
         <div class="field">
           <label for="owner_id">Responsable</label>
@@ -196,7 +222,11 @@
           <p class="submit-error" role="alert">{{ message }}</p>
         }
 
-        <button type="submit" class="btn-primary" [disabled]="saving()">
+        <button
+          type="submit"
+          class="btn-primary"
+          [disabled]="saving() || catalogState() !== 'ready'"
+        >
           {{ saving() ? 'Guardando...' : isEdit() ? 'Guardar cambios' : 'Registrar modelo' }}
         </button>
 

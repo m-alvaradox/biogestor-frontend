@@ -4,7 +4,12 @@ import { Component, OnInit, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { UserService } from '../../../users/services/user';
 import { ModelStatusBadge } from '../../components/model-status-badge/model-status-badge';
-import { MlModel, ModelVersion, ModelVersionStatus } from '../../models/ml-model';
+import {
+  MlModel,
+  ModelCatalogEntry,
+  ModelVersion,
+  ModelVersionStatus,
+} from '../../models/ml-model';
 import {
   ML_MODEL_STATUS_LABELS,
   MODEL_VERSION_STATUSES,
@@ -33,6 +38,8 @@ export class ModelDetail implements OnInit {
 
   readonly model = signal<MlModel | null>(null);
   readonly ownerName = signal('—');
+  readonly modelTypes = signal<ModelCatalogEntry[]>([]);
+  readonly subtypeName = signal('—');
   readonly loading = signal(false);
   readonly notFound = signal(false);
   readonly error = signal('');
@@ -69,6 +76,21 @@ export class ModelDetail implements OnInit {
         this.model.set(model);
         this.loading.set(false);
         this.loadOwner(model.owner_id);
+        if (model.type_id) {
+          this.modelService.listCatalog('model_type').subscribe({
+            next: (entries) => this.modelTypes.set(entries),
+            error: () => this.modelTypes.set([]),
+          });
+        }
+        if (model.subtype_id) {
+          this.modelService.listCatalog('model_subtype').subscribe({
+            next: (entries) =>
+              this.subtypeName.set(
+                entries.find((entry) => entry.id === model.subtype_id)?.name ?? '—',
+              ),
+            error: () => this.subtypeName.set('—'),
+          });
+        }
         this.loadVersions();
       },
       error: (response: HttpErrorResponse) => {
@@ -123,7 +145,7 @@ export class ModelDetail implements OnInit {
     }
   }
 
-  private loadOwner(ownerId: number | undefined): void {
+  private loadOwner(ownerId: number | null | undefined): void {
     this.ownerName.set('—');
     if (!ownerId) {
       return;

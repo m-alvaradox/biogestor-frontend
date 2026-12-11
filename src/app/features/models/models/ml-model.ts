@@ -3,16 +3,29 @@ export type MlModelType =
 
 export type MlModelCategory = 'statistical' | 'computational';
 
+export type ModelCatalogCategory = 'model_type' | 'model_subtype';
+
+export interface ModelCatalogEntry {
+  id: string;
+  category: ModelCatalogCategory;
+  name: string;
+  parent_id: string | null;
+  is_active: boolean;
+  sort_order: number;
+}
+
 export type ModelVersionStatus = 'experimental' | 'evaluation' | 'approved' | 'obsolete';
 
 export interface MlModel {
   id: string;
   slug: string;
   name: string;
-  type: MlModelType;
-  category?: MlModelCategory;
-  description?: string;
-  owner_id?: number;
+  type: MlModelType | null;
+  type_id?: string;
+  subtype_id?: string | null;
+  category?: MlModelCategory | null;
+  description?: string | null;
+  owner_id?: number | null;
   created_at: string;
 }
 
@@ -52,7 +65,8 @@ export interface ModelVersionPage {
 export interface MlModelCreatePayload {
   slug: string;
   name: string;
-  type: MlModelType;
+  type_id: string;
+  subtype_id?: string;
   category?: MlModelCategory;
   description?: string;
   owner_id?: number;
@@ -60,7 +74,8 @@ export interface MlModelCreatePayload {
 
 export interface MlModelUpdatePayload {
   name?: string;
-  type?: MlModelType;
+  type_id?: string;
+  subtype_id?: string | null;
   category?: MlModelCategory | null;
   description?: string | null;
   owner_id?: number | null;

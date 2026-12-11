@@ -1,8 +1,10 @@
 import {
   DatasetUsage,
   DatasetUsageType,
+  MlModel,
   MlModelCategory,
   MlModelType,
+  ModelCatalogEntry,
   ModelVersionStatus,
 } from './ml-model';
 
@@ -34,11 +36,14 @@ export const DATASET_USAGE_LABELS: Record<DatasetUsageType, string> = {
   test: 'Prueba',
 };
 
-export function typeLabel(type: string): string {
-  return ML_MODEL_TYPE_LABELS[type as MlModelType] ?? type;
+export function typeLabel(model: MlModel, entries: ModelCatalogEntry[]): string {
+  return (
+    entries.find((entry) => entry.id === model.type_id)?.name ??
+    (model.type ? ML_MODEL_TYPE_LABELS[model.type] : '—')
+  );
 }
 
-export function categoryLabel(category: MlModelCategory | undefined): string {
+export function categoryLabel(category: MlModelCategory | null | undefined): string {
   return category ? (ML_MODEL_CATEGORY_LABELS[category] ?? category) : '—';
 }
 

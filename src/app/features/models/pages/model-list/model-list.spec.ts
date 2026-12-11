@@ -51,6 +51,9 @@ describe('ModelList', () => {
     fixture = TestBed.createComponent(ModelList);
     http = TestBed.inject(HttpTestingController);
     fixture.detectChanges();
+    http.expectOne('/api/v1/catalogs/model_type/?include_inactive=true').flush({
+      items: [{ id: 'neural-id', name: 'Neuronal', is_active: false }],
+    });
   });
 
   afterEach(() => {
@@ -60,6 +63,15 @@ describe('ModelList', () => {
   function respondUsers(): void {
     http.expectOne(USERS_URL).flush([{ id: 3, name: 'Dra. Ana Lima' }]);
   }
+
+  it('should display a catalog name for a model without a legacy type', () => {
+    respondUsers();
+    respond({
+      items: [{ ...aquaVoice, type: null, type_id: 'neural-id' }],
+      next_cursor: null,
+    });
+    expect(rows()[0].textContent).toContain('Neuronal');
+  });
 
   function respond(page: MlModelPage): void {
     http.expectOne((req) => req.url === MODELS_URL).flush(page);

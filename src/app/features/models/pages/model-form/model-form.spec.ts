@@ -12,11 +12,23 @@ describe('ModelForm', () => {
   let http: HttpTestingController;
   let router: Router;
 
+  const catalogItems = [
+    { id: 'classification-id', name: 'Clasificación', is_active: true },
+    { id: 'neural-id', name: 'Neuronal', is_active: true },
+    { id: 'retired-id', name: 'Tipo histórico', is_active: false },
+  ];
+  const subtypeItems = [
+    { id: 'audio-id', name: 'Audio', parent_id: 'classification-id', is_active: true },
+    { id: 'transformer-id', name: 'Transformer', parent_id: 'neural-id', is_active: true },
+    { id: 'legacy-id', name: 'Legado', parent_id: 'classification-id', is_active: false },
+  ];
+
   const existingModel: MlModel = {
     id: '6f1c2a4e-8b1d-4c3a-9e2f-1a2b3c4d5e6f',
     slug: 'aquavoice',
     name: 'AquaVoice',
     type: 'classification',
+    type_id: 'classification-id',
     category: 'computational',
     description: 'Modelo de clasificación acústica.',
     owner_id: 2,
@@ -48,6 +60,7 @@ describe('ModelForm', () => {
 
     fixture.detectChanges();
 
+    respondCatalog();
     http.expectOne('/api/v1/users/').flush([
       { id: 2, name: 'Ana Lima' },
       { id: 3, name: 'Carlos Mora' },
@@ -56,11 +69,20 @@ describe('ModelForm', () => {
     fixture.detectChanges();
   }
 
+  function respondCatalog(): void {
+    http
+      .expectOne('/api/v1/catalogs/model_type/?include_inactive=true')
+      .flush({ items: catalogItems });
+    http
+      .expectOne('/api/v1/catalogs/model_subtype/?include_inactive=true')
+      .flush({ items: subtypeItems });
+  }
+
   function fillRequired(): void {
     component.form.patchValue({
       name: 'AquaVoice',
       slug: 'aquavoice',
-      type: 'classification',
+      type_id: 'classification-id',
     });
   }
 
@@ -137,6 +159,8 @@ describe('ModelForm', () => {
     fillRequired();
 
     component.form.patchValue({
+      type_id: 'neural-id',
+      subtype_id: 'transformer-id',
       category: 'computational',
       owner_id: 2,
       description: 'Modelo de clasificación acústica.',
@@ -150,7 +174,8 @@ describe('ModelForm', () => {
     expect(request.request.body).toEqual({
       name: 'AquaVoice',
       slug: 'aquavoice',
-      type: 'classification',
+      type_id: 'neural-id',
+      subtype_id: 'transformer-id',
       category: 'computational',
       description: 'Modelo de clasificación acústica.',
       owner_id: 2,
@@ -178,7 +203,7 @@ describe('ModelForm', () => {
     expect(request.request.body).toEqual({
       name: 'AquaVoice',
       slug: 'aquavoice',
-      type: 'classification',
+      type_id: 'classification-id',
     });
 
     request.flush(existingModel);
@@ -254,6 +279,7 @@ describe('ModelForm', () => {
 
   it('should allow creation without an owner if users fail to load', () => {
     fixture.detectChanges();
+    respondCatalog();
 
     http.expectOne('/api/v1/users/').flush({}, { status: 500, statusText: 'Server Error' });
 
@@ -299,7 +325,6 @@ describe('ModelForm', () => {
     expect(request.request.method).toBe('PATCH');
     expect(request.request.body).toEqual({
       name: 'AquaVoice Updated',
-      type: 'classification',
     });
 
     request.flush({
@@ -308,6 +333,31 @@ describe('ModelForm', () => {
     });
 
     expect(router.navigate).toHaveBeenCalledWith(['/models', existingModel.id]);
+  });
+
+  it('should filter subtypes by type and clear an incompatible historical assignment', () => {
+    initialize(existingModel.id);
+    http.expectOne(`/api/v1/models/${existingModel.id}/`).flush({
+      ...existingModel,
+      subtype_id: 'legacy-id',
+    });
+
+    expect(component.typeOptions().map((entry) => entry.id)).not.toContain('retired-id');
+    expect(component.form.controls.subtype_id.value).toBe('legacy-id');
+    expect(component.subtypeOptions().map((entry) => entry.id)).toEqual(['audio-id', 'legacy-id']);
+
+    component.form.controls.type_id.setValue('neural-id');
+    expect(component.form.controls.subtype_id.value).toBe('');
+    expect(component.subtypeOptions().map((entry) => entry.id)).toEqual(['transformer-id']);
+
+    component.save();
+    const request = http.expectOne(`/api/v1/models/${existingModel.id}/`);
+    expect(request.request.body).toEqual({
+      name: existingModel.name,
+      type_id: 'neural-id',
+      subtype_id: null,
+    });
+    request.flush(existingModel);
   });
 
   it('should send null when clearing optional fields', () => {
