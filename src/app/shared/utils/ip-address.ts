@@ -1,4 +1,13 @@
 export function ipAddress(value: string): boolean {
+  if (value.startsWith('[') && value.endsWith(']')) {
+    try {
+      const url = new URL(`http://${value}`);
+      return url.hostname === value;
+    } catch {
+      return false;
+    }
+  }
+
   const parts = value.split('.');
   return (
     parts.length === 4 &&

@@ -166,6 +166,24 @@ describe('DatasetDetailPage', () => {
     expect(reference.querySelector('button')).toBeNull();
   });
 
+  it('should show the HTTPS normalization edge cases as text', () => {
+    for (const reference of ['https:///example.org', 'https://@example.org/x']) {
+      open('5');
+      http.expectOne('/api/v1/datasets/5/').flush({
+        ...audioDataset,
+        storage_uri: reference,
+      });
+      fixture.detectChanges();
+
+      const element = fixture.nativeElement.querySelector('[aria-labelledby="storage-title"] dd');
+      expect(element.querySelector('code').textContent.trim()).toBe(reference);
+      expect(element.querySelector('a')).toBeNull();
+      fixture.destroy();
+      fixture = TestBed.createComponent(DatasetDetailPage);
+      fixture.componentRef.setInput('id', '5');
+    }
+  });
+
   it('should display a different dataset with empty values', () => {
     open('6');
     http.expectOne('/api/v1/datasets/6/').flush(imageDataset);

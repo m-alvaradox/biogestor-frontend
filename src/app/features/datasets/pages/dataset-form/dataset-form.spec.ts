@@ -163,6 +163,18 @@ describe('DatasetForm', () => {
     expect(component.errorFor('name')).toBe('Máximo 150 caracteres.');
   });
 
+  it('should reject invalid references when registering a dataset', () => {
+    fillRequired();
+    component.form.controls.storage_uri.setValue('https:///example.org');
+    component.form.controls.storage_uri.markAsTouched();
+    submit();
+
+    expect(component.errorFor('storage_uri')).toBe(
+      'Introduce una referencia HTTPS o s3:// válida.',
+    );
+    http.expectNone('/api/v1/datasets/');
+  });
+
   it('should omit historical fields when registering a dataset', () => {
     fillRequired();
     component.form.patchValue({ storage_uri: 's3://biogestor-data/audio/002/' });
@@ -544,6 +556,72 @@ describe('DatasetForm in edit mode', () => {
     });
   });
 
+  it('should allow editing other fields while preserving an invalid historical reference', () => {
+    loadDataset({
+      ...detail,
+      storage_uri: 'http://legacy.example/data',
+    });
+
+    expect(component.form.controls.storage_uri.value).toBe('http://legacy.example/data');
+    expect(component.form.controls.storage_uri.valid).toBe(true);
+
+    component.form.controls.name.setValue('Cantos de tilapia v2');
+    submit();
+
+    expect(http.expectOne('/api/v1/datasets/5/').request.body).toEqual({
+      name: 'Cantos de tilapia v2',
+    });
+  });
+
+  it('should allow editing metadata while preserving an invalid historical reference', () => {
+    loadDataset({
+      ...detail,
+      storage_uri: 'http://legacy.example/data',
+    });
+
+    component.metadataFields.at(0).controls.value.setValue('002');
+    submit();
+
+    const body = http.expectOne('/api/v1/datasets/5/').request.body;
+    expect(body).not.toHaveProperty('storage_uri');
+    expect(body.metadata.código).toBe('002');
+  });
+
+  it('should reject a replacement but allow restoring the invalid historical reference', () => {
+    loadDataset({
+      ...detail,
+      storage_uri: 'http://legacy.example/data',
+    });
+
+    component.form.controls.storage_uri.setValue('javascript:alert(1)');
+    component.form.controls.storage_uri.markAsTouched();
+    expect(component.form.invalid).toBe(true);
+
+    component.form.controls.storage_uri.setValue('http://legacy.example/data');
+    expect(component.form.valid).toBe(true);
+
+    component.form.controls.name.setValue('Cantos de tilapia v2');
+    submit();
+
+    expect(http.expectOne('/api/v1/datasets/5/').request.body).toEqual({
+      name: 'Cantos de tilapia v2',
+    });
+  });
+
+  it('should send a valid replacement for an invalid historical reference', () => {
+    loadDataset({
+      ...detail,
+      storage_uri: 'http://legacy.example/data',
+    });
+
+    component.form.controls.storage_uri.setValue('https://drive.google.com/file/d/replacement');
+    submit();
+
+    expect(http.expectOne('/api/v1/datasets/5/').request.body).toEqual({
+      storage_uri: 'https://drive.google.com/file/d/replacement',
+    });
+  });
+
   it('should send storage_uri null when the reference is cleared', () => {
     loadDataset();
 
@@ -566,6 +644,17 @@ describe('DatasetForm in edit mode', () => {
     expect(http.expectOne('/api/v1/datasets/5/').request.body).toEqual({
       name: 'Cantos de tilapia v2',
     });
+  });
+
+  it('should use the legacy alias only when storage_uri is absent', () => {
+    loadDataset({
+      ...detail,
+      storage_uri: undefined,
+      storage: { ...detail.storage, s3_uri: 'http://legacy.example/alias' },
+    });
+
+    expect(component.form.controls.storage_uri.value).toBe('http://legacy.example/alias');
+    expect(component.form.controls.storage_uri.valid).toBe(true);
   });
 
   it('should reject invalid reference schemes', () => {

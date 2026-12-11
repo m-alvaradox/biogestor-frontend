@@ -45,6 +45,16 @@ function validHttpsReference(value: string): boolean {
     return false;
   }
 
+  const authority = value.slice(8).split(/[/?#]/, 1)[0];
+  if (
+    !authority ||
+    authority.includes('@') ||
+    authority.includes('\\') ||
+    [...authority].some((character) => /\s/.test(character) || character.charCodeAt(0) < 32)
+  ) {
+    return false;
+  }
+
   let url: URL;
   try {
     url = new URL(value);
@@ -70,6 +80,7 @@ function validHttpsReference(value: string): boolean {
     const labels = hostname.split('.');
     if (
       labels.length < 2 ||
+      (labels.length === 4 && labels.every((label) => /^\d+$/.test(label))) ||
       labels.some(
         (label) =>
           !label || label.length > 63 || !/^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?$/.test(label),
@@ -83,6 +94,10 @@ function validHttpsReference(value: string): boolean {
 }
 
 export function classifyExternalReference(value: string): ExternalReferenceKind {
+  if (value.length > 2048) {
+    return 'invalid';
+  }
+
   if (validHttpsReference(value)) {
     return 'https';
   }

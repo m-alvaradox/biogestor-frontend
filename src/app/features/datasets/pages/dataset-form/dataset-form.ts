@@ -45,13 +45,6 @@ function textOrNull(value: string | null): string | null {
   return trimmed === '' ? null : trimmed;
 }
 
-function validStorageUri(control: AbstractControl): ValidationErrors | null {
-  const value = control.value as string | null;
-  return value === null || value === '' || classifyExternalReference(value) !== 'invalid'
-    ? null
-    : { invalidStorageUri: true };
-}
-
 function metadataValueType(value: DatasetMetadataValue): MetadataValueType {
   if (value === null) {
     return 'null';
@@ -126,6 +119,17 @@ export class DatasetForm implements OnInit {
     metadata: DatasetMetadata;
   } | null = null;
 
+  private readonly validStorageUri = (control: AbstractControl): ValidationErrors | null => {
+    const value = control.value as string | null;
+    if (value === null || value === '' || classifyExternalReference(value) !== 'invalid') {
+      return null;
+    }
+    if (this.isEdit() && this.initialValues?.storage_uri === value) {
+      return null;
+    }
+    return { invalidStorageUri: true };
+  };
+
   readonly metadataFields = this.fb.array<MetadataFieldGroup>([]);
 
   readonly form = this.fb.group({
@@ -134,7 +138,10 @@ export class DatasetForm implements OnInit {
     status: ['active' as DatasetStatus | ''],
     description: [''],
     owner: [{ value: null as number | null, disabled: true }],
-    storage_uri: this.fb.control<string | null>('', [Validators.maxLength(2048), validStorageUri]),
+    storage_uri: this.fb.control<string | null>('', [
+      Validators.maxLength(2048),
+      this.validStorageUri,
+    ]),
     metadata_fields: this.metadataFields,
   });
 
@@ -273,7 +280,8 @@ export class DatasetForm implements OnInit {
       payload.owner = value.owner;
     }
     if (value.storage_uri !== initial.storage_uri) {
-      payload.storage_uri = textOrNull(value.storage_uri);
+      payload.storage_uri =
+        value.storage_uri === '' || value.storage_uri === null ? null : value.storage_uri;
     }
     const metadata = this.buildMetadata();
     if (!metadataValuesEqual(metadata, initial.metadata)) {
@@ -290,6 +298,16 @@ export class DatasetForm implements OnInit {
       dataset.storage_uri !== undefined ? dataset.storage_uri : dataset.storage.s3_uri;
     const metadata = dataset.metadata ?? {};
 
+    this.initialValues = {
+      name: dataset.name,
+      type: dataset.type,
+      status: dataset.status || '',
+      description,
+      owner: dataset.owner?.id ?? null,
+      storage_uri: storageUri,
+      metadata,
+    };
+
     this.form.patchValue({
       name: dataset.name,
       type: dataset.type,
@@ -302,16 +320,6 @@ export class DatasetForm implements OnInit {
     for (const [key, value] of Object.entries(metadata)) {
       this.metadataFields.push(this.createMetadataField(key, value));
     }
-
-    this.initialValues = {
-      name: dataset.name,
-      type: dataset.type,
-      status: dataset.status || '',
-      description,
-      owner: dataset.owner?.id ?? null,
-      storage_uri: storageUri,
-      metadata,
-    };
 
     this.form.markAsPristine();
     this.form.markAsUntouched();
@@ -326,7 +334,8 @@ export class DatasetForm implements OnInit {
       status: value.status as DatasetStatus,
       description: textOrNull(value.description),
       owner: value.owner,
-      storage_uri: textOrNull(value.storage_uri),
+      storage_uri:
+        value.storage_uri === '' || value.storage_uri === null ? null : value.storage_uri,
     };
 
     if (this.metadataFields.length > 0) {
