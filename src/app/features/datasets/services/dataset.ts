@@ -8,6 +8,7 @@ import {
   DatasetPage,
   DatasetUpdatePayload,
   DatasetVersionPage,
+  LinkedModelVersionPage,
 } from '../models/dataset';
 
 const DATASETS_URL = '/api/v1/datasets/';
@@ -60,5 +61,17 @@ export class DatasetService {
     }
 
     return this.http.get<DatasetVersionPage>(`${DATASETS_URL}${datasetId}/versions/`, { params });
+  }
+
+  listLinkedModels(datasetId: number, cursor?: string): Observable<LinkedModelVersionPage> {
+    let params = new HttpParams().set('limit', 20);
+
+    if (cursor) {
+      params = params.set('cursor', cursor);
+    }
+
+    return this.http.get<LinkedModelVersionPage>(`${DATASETS_URL}${datasetId}/models/`, {
+      params,
+    });
   }
 }

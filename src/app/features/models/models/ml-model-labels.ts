@@ -46,7 +46,10 @@ function percent(value: number): number {
   return value <= 1 ? value * 100 : value;
 }
 
-export function versionLabel(version: { version_number: number; version_label?: string }): string {
+export function versionLabel(version: {
+  version_number: number;
+  version_label?: string | null;
+}): string {
   return `v${version.version_label || version.version_number}`;
 }
 

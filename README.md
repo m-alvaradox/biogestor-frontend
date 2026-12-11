@@ -65,24 +65,25 @@ Las funcionalidades que dependen de Django requieren el backend activo en el pue
 
 El frontend utiliza los siguientes endpoints principales:
 
-| Método   | Endpoint                         | Uso                              |
-| -------- | -------------------------------- | -------------------------------- |
-| `GET`    | `/api/v1/auth/csrf/`             | Inicializa la protección CSRF    |
-| `POST`   | `/api/v1/auth/login/`            | Inicia sesión                    |
-| `POST`   | `/api/v1/auth/logout/`           | Cierra sesión                    |
-| `GET`    | `/api/v1/datasets/`              | Lista datasets                   |
-| `POST`   | `/api/v1/datasets/`              | Crea un dataset                  |
-| `GET`    | `/api/v1/datasets/:id/`          | Obtiene un dataset               |
-| `GET`    | `/api/v1/datasets/:id/versions/` | Lista versiones de un dataset    |
-| `PATCH`  | `/api/v1/datasets/:id/`          | Actualiza un dataset             |
-| `DELETE` | `/api/v1/datasets/:id/`          | Elimina un dataset               |
-| `GET`    | `/api/v1/users/`                 | Lista investigadores disponibles |
-| `GET`    | `/api/v1/models/`                | Lista modelos                    |
-| `POST`   | `/api/v1/models/`                | Crea un modelo                   |
-| `GET`    | `/api/v1/models/:id/`            | Obtiene un modelo                |
-| `PATCH`  | `/api/v1/models/:id/`            | Actualiza un modelo              |
-| `GET`    | `/api/v1/models/:id/versions/`   | Lista las versiones de un modelo |
-| `POST`   | `/api/v1/models/:id/versions/`   | Registra una versión de modelo   |
+| Método   | Endpoint                         | Uso                               |
+| -------- | -------------------------------- | --------------------------------- |
+| `GET`    | `/api/v1/auth/csrf/`             | Inicializa la protección CSRF     |
+| `POST`   | `/api/v1/auth/login/`            | Inicia sesión                     |
+| `POST`   | `/api/v1/auth/logout/`           | Cierra sesión                     |
+| `GET`    | `/api/v1/datasets/`              | Lista datasets                    |
+| `POST`   | `/api/v1/datasets/`              | Crea un dataset                   |
+| `GET`    | `/api/v1/datasets/:id/`          | Obtiene un dataset                |
+| `GET`    | `/api/v1/datasets/:id/versions/` | Lista versiones de un dataset     |
+| `GET`    | `/api/v1/datasets/:id/models/`   | Lista modelos que usan un dataset |
+| `PATCH`  | `/api/v1/datasets/:id/`          | Actualiza un dataset              |
+| `DELETE` | `/api/v1/datasets/:id/`          | Elimina un dataset                |
+| `GET`    | `/api/v1/users/`                 | Lista investigadores disponibles  |
+| `GET`    | `/api/v1/models/`                | Lista modelos                     |
+| `POST`   | `/api/v1/models/`                | Crea un modelo                    |
+| `GET`    | `/api/v1/models/:id/`            | Obtiene un modelo                 |
+| `PATCH`  | `/api/v1/models/:id/`            | Actualiza un modelo               |
+| `GET`    | `/api/v1/models/:id/versions/`   | Lista las versiones de un modelo  |
+| `POST`   | `/api/v1/models/:id/versions/`   | Registra una versión de modelo    |
 
 ## Autenticación
 
@@ -161,7 +162,7 @@ Después de crear o actualizar, el usuario es redirigido al detalle del dataset.
 
 ## Detalle de dataset
 
-La página `/datasets/:id` obtiene `GET /api/v1/datasets/:id/`.
+La página `/datasets/:id` obtiene `GET /api/v1/datasets/:id/`, el historial con `GET /api/v1/datasets/:id/versions/` y los modelos vinculados con `GET /api/v1/datasets/:id/models/`.
 
 - Muestra nombre, tipo, estado, investigador y fecha de registro.
 - Muestra especie, granja, piscina, fecha de captura y metadatos específicos.
@@ -169,6 +170,10 @@ La página `/datasets/:id` obtiene `GET /api/v1/datasets/:id/`.
 - Permite editar y eliminar el dataset.
 - Incluye estados de carga, no encontrado, error con reintento y detalle.
 - Los valores `null` o vacíos se muestran como “—”; un valor numérico `0` se conserva.
+- El historial de versiones muestra número de versión, fecha de registro, quién la registró, ubicación S3 y checksum abreviado. El nombre se obtiene de `/api/v1/users/` a partir de `created_by_id`; si no está disponible se muestra “—”.
+- Los modelos vinculados muestran el modelo, la versión, su estado, el uso del dataset (por ejemplo “Entrenamiento (v1) · Prueba (v2)”) y la fecha. El nombre del modelo enlaza a `/models/:id`.
+- Ambas secciones paginan por cursor con “Cargar más”, indican cuando el dataset no tiene versiones o no lo usa ningún modelo e incluyen error con reintento sin ocultar el resto del detalle.
+- Si la API de modelos vinculados no está disponible (404), la sección lo indica sin mostrar un error.
 
 ## Eliminación de datasets
 

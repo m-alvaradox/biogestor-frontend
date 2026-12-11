@@ -84,5 +84,119 @@
         </dl>
       </section>
     </div>
+
+    <section class="card list-card" aria-labelledby="versions-title">
+      <h2 id="versions-title">Historial de versiones</h2>
+
+      @if (versions().length) {
+        <div class="table-container">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Versión</th>
+                <th scope="col">Fecha de registro</th>
+                <th scope="col">Registrado por</th>
+                <th scope="col">Ubicación</th>
+                <th scope="col">Checksum</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (version of versions(); track version.id) {
+                <tr>
+                  <td>
+                    <span class="version-chip">v{{ version.version_number }}</span>
+                  </td>
+                  <td>{{ version.created_at | date: 'dd/MM/yyyy HH:mm' }}</td>
+                  <td>{{ userName(version.created_by_id) }}</td>
+                  <td>
+                    <code>{{ version.storage_uri }}</code>
+                  </td>
+                  <td>
+                    <code [title]="version.checksum">{{ shortChecksum(version.checksum) }}</code>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+
+      @if (versionsLoading()) {
+        <p class="muted list-state">Cargando versiones...</p>
+      } @else if (versionsError()) {
+        <div class="list-state">
+          <p class="muted">{{ versionsError() }}</p>
+          <button type="button" class="btn-secondary" (click)="loadVersions()">Reintentar</button>
+        </div>
+      } @else if (versionsCursor()) {
+        <div class="list-state">
+          <button type="button" class="btn-secondary" (click)="loadMoreVersions()">
+            Cargar más
+          </button>
+        </div>
+      } @else if (!versions().length) {
+        <p class="muted list-state">Este dataset todavía no tiene versiones registradas.</p>
+      }
+    </section>
+
+    <section class="card list-card" aria-labelledby="linked-title">
+      <h2 id="linked-title">Modelos vinculados</h2>
+
+      @if (linkedModels().length) {
+        <div class="table-container">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Modelo</th>
+                <th scope="col">Versión del modelo</th>
+                <th scope="col">Estado</th>
+                <th scope="col">Uso del dataset</th>
+                <th scope="col">Fecha de la versión</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (linked of linkedModels(); track linked.id) {
+                <tr>
+                  <td>
+                    <a [routerLink]="['/models', linked.model.id]" class="model-link">
+                      {{ linked.model.name }}
+                    </a>
+                  </td>
+                  <td>
+                    <span class="version-chip">{{ versionLabel(linked) }}</span>
+                  </td>
+                  <td>
+                    <app-model-status-badge [status]="linked.status" />
+                  </td>
+                  <td>{{ usageText(linked.dataset_usages) }}</td>
+                  <td>{{ linked.created_at | date: 'dd/MM/yyyy' }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+
+      @if (linkedLoading()) {
+        <p class="muted list-state">Cargando modelos vinculados...</p>
+      } @else if (linkedUnavailable()) {
+        <p class="muted list-state">Los modelos vinculados todavía no están disponibles.</p>
+      } @else if (linkedError()) {
+        <div class="list-state">
+          <p class="muted">{{ linkedError() }}</p>
+          <button type="button" class="btn-secondary" (click)="loadLinkedModels()">
+            Reintentar
+          </button>
+        </div>
+      } @else if (linkedCursor()) {
+        <div class="list-state">
+          <button type="button" class="btn-secondary" (click)="loadMoreLinkedModels()">
+            Cargar más
+          </button>
+        </div>
+      } @else if (!linkedModels().length) {
+        <p class="muted list-state">Ningún modelo usa este dataset todavía.</p>
+      }
+    </section>
   }
 </section>
