@@ -39,8 +39,11 @@ function pageParams(cursor?: string): HttpParams {
 export class MlModelService {
   private readonly http = inject(HttpClient);
 
-  listCatalog(category: ModelCatalogCategory): Observable<ModelCatalogEntry[]> {
-    const params = new HttpParams().set('include_inactive', true);
+  listCatalog(
+    category: ModelCatalogCategory,
+    includeInactive = true,
+  ): Observable<ModelCatalogEntry[]> {
+    const params = new HttpParams().set('include_inactive', includeInactive);
     return this.http
       .get<{ items: ModelCatalogEntry[] }>(`/api/v1/catalogs/${category}/`, { params })
       .pipe(map(({ items }) => items));
@@ -66,11 +69,13 @@ export class MlModelService {
 
   listVersions(
     id: string,
-    options: { status?: ModelVersionStatus; cursor?: string } = {},
+    options: { statusId?: string; status?: ModelVersionStatus; cursor?: string } = {},
   ): Observable<ModelVersionPage> {
     let params = pageParams(options.cursor);
 
-    if (options.status) {
+    if (options.statusId) {
+      params = params.set('status_id', options.statusId);
+    } else if (options.status) {
       params = params.set('status', options.status);
     }
 

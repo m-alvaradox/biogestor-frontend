@@ -15,11 +15,16 @@ import { classifyExternalReference } from '../../../../shared/utils/external-ref
 import { Dataset, DatasetVersion } from '../../../datasets/models/dataset';
 import { DatasetService } from '../../../datasets/services/dataset';
 
-import { DatasetUsageType, MlModel, ModelVersionCreatePayload } from '../../models/ml-model';
+import {
+  DatasetUsageType,
+  MlModel,
+  ModelCatalogEntry,
+  ModelVersionCreatePayload,
+} from '../../models/ml-model';
 import { DATASET_USAGE_LABELS, versionLabel } from '../../models/ml-model-labels';
 import { MlModelService } from '../../services/ml-model';
 
-type VersionField = 'version_label' | 'artifact_uri' | 'checksum';
+type VersionField = 'version_label' | 'algorithm' | 'status_id' | 'artifact_uri' | 'checksum';
 
 type UsageGroup = FormGroup<{
   dataset_id: FormControl<number | null>;
@@ -106,6 +111,8 @@ export class ModelVersionForm implements OnInit {
 
   readonly model = signal<MlModel | null>(null);
   readonly loadState = signal<LoadState>('loading');
+  readonly statusOptions = signal<ModelCatalogEntry[]>([]);
+  readonly statusState = signal<'loading' | 'ready' | 'error'>('loading');
 
   readonly datasets = signal<Dataset[]>([]);
   readonly datasetsLoading = signal(false);
@@ -127,6 +134,8 @@ export class ModelVersionForm implements OnInit {
 
   readonly form = this.fb.group({
     version_label: ['', validVersionLabel],
+    algorithm: ['', Validators.maxLength(160)],
+    status_id: [''],
     artifact_uri: ['', [Validators.required, Validators.maxLength(2048), validArtifactUri]],
     checksum: ['', Validators.pattern(/^[a-f0-9]{64}$/)],
     dataset_usages: this.fb.array<UsageGroup>([], { validators: [validDatasetUsages] }),
@@ -148,6 +157,18 @@ export class ModelVersionForm implements OnInit {
     this.addUsage();
     this.loadModel();
     this.loadDatasets();
+    this.loadStatuses();
+  }
+
+  loadStatuses(): void {
+    this.statusState.set('loading');
+    this.modelService.listCatalog('model_status', false).subscribe({
+      next: (statuses) => {
+        this.statusOptions.set(statuses);
+        this.statusState.set('ready');
+      },
+      error: () => this.statusState.set('error'),
+    });
   }
 
   loadModel(): void {
@@ -338,6 +359,9 @@ export class ModelVersionForm implements OnInit {
     }
 
     if (control.hasError('maxlength')) {
+      if (field === 'algorithm') {
+        return 'El algoritmo puede tener como máximo 160 caracteres.';
+      }
       return field === 'version_label'
         ? 'La etiqueta puede tener como máximo 100 caracteres.'
         : 'La referencia supera la longitud permitida.';
@@ -393,7 +417,7 @@ export class ModelVersionForm implements OnInit {
   }
 
   save(): void {
-    if (this.saving() || this.loadState() !== 'ready') {
+    if (this.saving() || this.loadState() !== 'ready' || this.statusState() !== 'ready') {
       return;
     }
 
@@ -420,6 +444,12 @@ export class ModelVersionForm implements OnInit {
 
     if (value.checksum) {
       payload.checksum = value.checksum;
+    }
+    if (value.algorithm.trim()) {
+      payload.algorithm = value.algorithm.trim();
+    }
+    if (value.status_id) {
+      payload.status_id = value.status_id;
     }
 
     this.saving.set(true);

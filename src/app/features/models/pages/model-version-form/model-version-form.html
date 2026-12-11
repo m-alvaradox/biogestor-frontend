@@ -68,6 +68,42 @@
             <p class="field-error">{{ message }}</p>
           }
         </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="status_id">Estado</label>
+            <select
+              id="status_id"
+              formControlName="status_id"
+              [class.invalid]="errorFor('status_id')"
+            >
+              <option value="">Estado predeterminado</option>
+              @for (entry of statusOptions(); track entry.id) {
+                <option [value]="entry.id">{{ entry.name }}</option>
+              }
+            </select>
+            @if (errorFor('status_id'); as message) {
+              <p class="field-error">{{ message }}</p>
+            }
+          </div>
+          <div class="field">
+            <label for="algorithm">Algoritmo (opcional)</label>
+            <input
+              id="algorithm"
+              type="text"
+              formControlName="algorithm"
+              [class.invalid]="errorFor('algorithm')"
+            />
+            @if (errorFor('algorithm'); as message) {
+              <p class="field-error">{{ message }}</p>
+            }
+          </div>
+        </div>
+        @if (statusState() === 'loading') {
+          <p class="field-hint" role="status">Cargando estados...</p>
+        } @else if (statusState() === 'error') {
+          <p class="field-error" role="alert">No se pudo cargar el catálogo de estados.</p>
+          <button type="button" class="btn-secondary" (click)="loadStatuses()">Reintentar</button>
+        }
       </section>
 
       <section class="card form-card">
@@ -300,7 +336,11 @@
           <p class="submit-error" role="alert">{{ message }}</p>
         }
 
-        <button type="submit" class="btn-primary" [disabled]="saving()">
+        <button
+          type="submit"
+          class="btn-primary"
+          [disabled]="saving() || statusState() !== 'ready'"
+        >
           {{ saving() ? 'Registrando...' : 'Registrar versión' }}
         </button>
 

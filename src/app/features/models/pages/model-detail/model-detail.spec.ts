@@ -70,6 +70,12 @@ describe('ModelDetail', () => {
     fixture.componentRef.setInput('id', MODEL_ID);
     http = TestBed.inject(HttpTestingController);
     fixture.detectChanges();
+    http.expectOne('/api/v1/catalogs/model_status/?include_inactive=true').flush({
+      items: [
+        { id: 'obsolete-id', name: 'Obsoleto', is_active: false },
+        { id: 'evaluation-id', name: 'En evaluación', is_active: true },
+      ],
+    });
   });
 
   afterEach(() => {
@@ -247,11 +253,12 @@ describe('ModelDetail', () => {
     respondVersions(versionPage(null, [3, 2]));
 
     const select: HTMLSelectElement = fixture.nativeElement.querySelector('.status-filter');
-    select.value = 'obsolete';
+    select.value = 'obsolete-id';
     select.dispatchEvent(new Event('change'));
 
     const filtered = http.expectOne((req) => req.url === VERSIONS_URL);
-    expect(filtered.request.params.get('status')).toBe('obsolete');
+    expect(filtered.request.params.get('status_id')).toBe('obsolete-id');
+    expect(filtered.request.params.has('status')).toBe(false);
     expect(filtered.request.params.has('cursor')).toBe(false);
     filtered.flush(versionPage('next-page', [1]));
     fixture.detectChanges();
@@ -260,7 +267,7 @@ describe('ModelDetail', () => {
 
     button('Cargar más')!.click();
     const next = http.expectOne((req) => req.url === VERSIONS_URL);
-    expect(next.request.params.get('status')).toBe('obsolete');
+    expect(next.request.params.get('status_id')).toBe('obsolete-id');
     expect(next.request.params.get('cursor')).toBe('next-page');
     next.flush(versionPage(null, []));
     fixture.detectChanges();
@@ -271,11 +278,24 @@ describe('ModelDetail', () => {
     respondVersions(versionPage(null, [1]));
 
     const select: HTMLSelectElement = fixture.nativeElement.querySelector('.status-filter');
-    select.value = 'evaluation';
+    select.value = 'evaluation-id';
     select.dispatchEvent(new Event('change'));
     respondVersions(versionPage(null, []));
 
     expect(text()).toContain('No hay versiones con el estado seleccionado.');
+  });
+
+  it('should display a catalog status and algorithm when the legacy status is null', () => {
+    respondModel();
+    const page = versionPage(null, [1]);
+    page.items[0].status = null;
+    page.items[0].status_id = 'evaluation-id';
+    page.items[0].algorithm = 'Regresión logística';
+    respondVersions(page);
+
+    const row = fixture.nativeElement.querySelector('tbody tr');
+    expect(row.textContent).toContain('En evaluación');
+    expect(row.textContent).toContain('Regresión logística');
   });
 
   it('should explain that the history is not available while the endpoint is missing', () => {

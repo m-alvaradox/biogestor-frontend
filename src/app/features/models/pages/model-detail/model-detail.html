@@ -62,12 +62,14 @@
           class="status-filter"
           aria-label="Filtrar versiones por estado"
           [value]="statusFilter()"
-          [disabled]="versionsUnavailable()"
+          [disabled]="versionsUnavailable() || versionsLoading() || !statuses().length"
           (change)="filterVersions($any($event.target).value)"
         >
           <option value="">Todos los estados</option>
-          @for (status of statuses; track status) {
-            <option [value]="status">{{ statusLabels[status] }}</option>
+          @for (status of statuses(); track status.id) {
+            <option [value]="status.id">
+              {{ status.name }}{{ status.is_active ? '' : ' (inactivo)' }}
+            </option>
           }
         </select>
       </div>
@@ -94,7 +96,10 @@
                   </td>
                   <td>{{ version.algorithm || '—' }}</td>
                   <td>
-                    <app-model-status-badge [status]="version.status" />
+                    <app-model-status-badge
+                      [status]="version.status"
+                      [catalogName]="statusNames().get(version.status_id ?? '')"
+                    />
                   </td>
                   <td>{{ version.created_at | date: 'dd/MM/yyyy' }}</td>
                   <td>{{ metricsSummary(version.metrics) }}</td>

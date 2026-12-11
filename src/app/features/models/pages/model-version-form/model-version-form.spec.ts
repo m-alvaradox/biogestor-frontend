@@ -13,6 +13,7 @@ describe('ModelVersionForm', () => {
 
   const modelId = '6f1c2a4e-8b1d-4c3a-9e2f-1a2b3c4d5e6f';
   const datasetVersionId = 'ab54e8e4-187a-4222-8222-e5bee2e3b5dc';
+  const statusId = 'c73a2146-d0ea-482a-a648-6f64171294c5';
 
   const model = {
     id: modelId,
@@ -60,6 +61,9 @@ describe('ModelVersionForm', () => {
 
     fixture.componentRef.setInput('id', modelId);
     fixture.detectChanges();
+    http.expectOne('/api/v1/catalogs/model_status/?include_inactive=false').flush({
+      items: [{ id: statusId, name: 'En revisión', is_active: true }],
+    });
   });
 
   afterEach(() => {
@@ -331,6 +335,40 @@ describe('ModelVersionForm', () => {
 
     expect(requests.length).toBe(1);
     requests[0].flush({ id: 'new-version-uuid' });
+  });
+
+  it('should send the selected status UUID, algorithm and exact dataset version UUID', () => {
+    loadInitialData();
+    fillRequired();
+    fixture.detectChanges();
+    const select: HTMLSelectElement = fixture.nativeElement.querySelector('#status_id');
+    expect(select.options[1].text).toBe('En revisión');
+    select.value = statusId;
+    select.dispatchEvent(new Event('change'));
+    component.form.controls.algorithm.setValue('  Regresión logística  ');
+    component.form.controls.checksum.setValue('');
+
+    component.save();
+
+    const request = expectVersionRequest();
+    expect(request.request.body).toEqual({
+      version_label: 'revision-diciembre',
+      artifact_uri: artifactUri,
+      algorithm: 'Regresión logística',
+      status_id: statusId,
+      dataset_usages: [{ dataset_version_id: datasetVersionId, usage_type: 'training' }],
+    });
+    request.flush({ id: 'new-version-uuid' });
+  });
+
+  it('should reject an algorithm over 160 characters', () => {
+    loadInitialData();
+    fillRequired();
+    component.form.controls.algorithm.setValue('a'.repeat(161));
+    component.save();
+
+    expect(component.errorFor('algorithm')).toContain('160');
+    http.expectNone(`/api/v1/models/${modelId}/versions/`);
   });
 
   it('should handle duplicate version conflicts', () => {

@@ -650,6 +650,22 @@ describe('DatasetDetailPage', () => {
       ]);
     });
 
+    it('should display the catalog status of a linked model version', () => {
+      load();
+      versionsRequest().flush(empty);
+      usersRequest().flush([]);
+      linkedRequest().flush({
+        items: [{ ...linkedPage.items[0], status: null, status_id: 'review-id' }],
+        next_cursor: null,
+      });
+      http.expectOne('/api/v1/catalogs/model_status/?include_inactive=true').flush({
+        items: [{ id: 'review-id', name: 'En revisión' }],
+      });
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.textContent).toContain('En revisión');
+    });
+
     it('should link each linked model to its detail page', () => {
       load();
       versionsRequest().flush(empty);

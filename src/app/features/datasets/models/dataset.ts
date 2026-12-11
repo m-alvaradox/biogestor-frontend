@@ -113,7 +113,8 @@ export interface LinkedModelVersion {
   id: string;
   version_number: number;
   version_label: string | null;
-  status: ModelVersionStatus;
+  status: ModelVersionStatus | null;
+  status_id?: string;
   created_at: string;
   model: LinkedModel;
   dataset_usages: LinkedDatasetUsage[];

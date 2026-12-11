@@ -3,7 +3,7 @@ export type MlModelType =
 
 export type MlModelCategory = 'statistical' | 'computational';
 
-export type ModelCatalogCategory = 'model_type' | 'model_subtype';
+export type ModelCatalogCategory = 'model_type' | 'model_subtype' | 'model_status';
 
 export interface ModelCatalogEntry {
   id: string;
@@ -46,8 +46,9 @@ export interface ModelVersion {
   model_id: string;
   version_number: number;
   version_label?: string;
-  algorithm?: string;
-  status: ModelVersionStatus;
+  algorithm?: string | null;
+  status: ModelVersionStatus | null;
+  status_id?: string;
   metrics: Record<string, number>;
   parameters: Record<string, unknown>;
   artifact_uri: string;
@@ -83,6 +84,8 @@ export interface MlModelUpdatePayload {
 
 export interface ModelVersionCreatePayload {
   version_label: string;
+  algorithm?: string;
+  status_id?: string;
   artifact_uri: string;
   checksum?: string;
   dataset_usages: DatasetUsage[];

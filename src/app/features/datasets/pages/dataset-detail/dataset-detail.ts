@@ -6,6 +6,7 @@ import { FileSizePipe } from '../../../../shared/pipes/file-size/file-size';
 import { ConfirmDialog } from '../../../../shared/ui/confirm-dialog/confirm-dialog';
 import { ExternalReference } from '../../../../shared/ui/external-reference/external-reference';
 import { ModelStatusBadge } from '../../../models/components/model-status-badge/model-status-badge';
+import { MlModelService } from '../../../models/services/ml-model';
 import { DATASET_USAGE_LABELS, versionLabel } from '../../../models/models/ml-model-labels';
 import { UserService } from '../../../users/services/user';
 import { DatasetStatusBadge } from '../../components/dataset-status-badge/dataset-status-badge';
@@ -64,6 +65,7 @@ export function shortChecksum(checksum: string | null): string {
 })
 export class DatasetDetailPage implements OnInit {
   private readonly datasetService = inject(DatasetService);
+  private readonly modelService = inject(MlModelService);
   private readonly router = inject(Router);
   private readonly userService = inject(UserService);
 
@@ -92,6 +94,7 @@ export class DatasetDetailPage implements OnInit {
   readonly linkedLoading = signal(false);
   readonly linkedError = signal('');
   readonly linkedUnavailable = signal(false);
+  readonly linkedStatusNames = signal<Map<string, string> | null>(null);
 
   readonly versionLabel = versionLabel;
   readonly usageText = usageText;
@@ -230,6 +233,14 @@ export class DatasetDetailPage implements OnInit {
         this.linkedModels.update((items) => [...items, ...page.items]);
         this.linkedCursor.set(page.next_cursor);
         this.linkedLoading.set(false);
+        if (this.linkedStatusNames() === null && page.items.some((item) => item.status_id)) {
+          this.linkedStatusNames.set(new Map());
+          this.modelService.listCatalog('model_status').subscribe({
+            next: (entries) =>
+              this.linkedStatusNames.set(new Map(entries.map(({ id, name }) => [id, name]))),
+            error: () => this.linkedStatusNames.set(null),
+          });
+        }
       },
       error: (response: HttpErrorResponse) => {
         if (response.status === 404) {

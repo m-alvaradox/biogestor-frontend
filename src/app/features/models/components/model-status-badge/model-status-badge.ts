@@ -16,9 +16,16 @@ const STATUS_TONES: Record<ModelVersionStatus, BadgeTone> = {
   template: '<app-badge [label]="label()" [tone]="tone()" />',
 })
 export class ModelStatusBadge {
-  readonly status = input.required<ModelVersionStatus>();
+  readonly status = input.required<ModelVersionStatus | null>();
+  readonly catalogName = input<string>();
 
-  readonly label = computed(() => ML_MODEL_STATUS_LABELS[this.status()] ?? this.status());
+  readonly label = computed(() => {
+    const status = this.status();
+    return this.catalogName() ?? (status ? (ML_MODEL_STATUS_LABELS[status] ?? status) : '—');
+  });
 
-  readonly tone = computed<BadgeTone>(() => STATUS_TONES[this.status()] ?? 'neutral');
+  readonly tone = computed<BadgeTone>(() => {
+    const status = this.status();
+    return status ? (STATUS_TONES[status] ?? 'neutral') : 'neutral';
+  });
 }

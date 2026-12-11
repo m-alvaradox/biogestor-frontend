@@ -28,8 +28,6 @@ export const ML_MODEL_STATUS_LABELS: Record<ModelVersionStatus, string> = {
   obsolete: 'Obsoleto',
 };
 
-export const MODEL_VERSION_STATUSES = Object.keys(ML_MODEL_STATUS_LABELS) as ModelVersionStatus[];
-
 export const DATASET_USAGE_LABELS: Record<DatasetUsageType, string> = {
   training: 'Entrenamiento',
   validation: 'Validación',

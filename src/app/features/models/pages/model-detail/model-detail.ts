@@ -1,18 +1,11 @@
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, OnInit, inject, input, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { UserService } from '../../../users/services/user';
 import { ModelStatusBadge } from '../../components/model-status-badge/model-status-badge';
+import { MlModel, ModelCatalogEntry, ModelVersion } from '../../models/ml-model';
 import {
-  MlModel,
-  ModelCatalogEntry,
-  ModelVersion,
-  ModelVersionStatus,
-} from '../../models/ml-model';
-import {
-  ML_MODEL_STATUS_LABELS,
-  MODEL_VERSION_STATUSES,
   categoryLabel,
   metricsSummary,
   typeLabel,
@@ -49,10 +42,10 @@ export class ModelDetail implements OnInit {
   readonly versionsLoading = signal(false);
   readonly versionsError = signal('');
   readonly versionsUnavailable = signal(false);
-  readonly statusFilter = signal<ModelVersionStatus | ''>('');
+  readonly statusFilter = signal('');
 
-  readonly statuses = MODEL_VERSION_STATUSES;
-  readonly statusLabels = ML_MODEL_STATUS_LABELS;
+  readonly statuses = signal<ModelCatalogEntry[]>([]);
+  readonly statusNames = computed(() => new Map(this.statuses().map(({ id, name }) => [id, name])));
 
   readonly typeLabel = typeLabel;
   readonly categoryLabel = categoryLabel;
@@ -64,6 +57,10 @@ export class ModelDetail implements OnInit {
 
   ngOnInit(): void {
     this.load();
+    this.modelService.listCatalog('model_status').subscribe({
+      next: (entries) => this.statuses.set(entries),
+      error: () => this.statuses.set([]),
+    });
   }
 
   load(): void {
@@ -114,9 +111,9 @@ export class ModelDetail implements OnInit {
       this.nextCursor.set(null);
     }
 
-    const status = this.statusFilter() || undefined;
+    const statusId = this.statusFilter() || undefined;
 
-    this.modelService.listVersions(this.id(), { status, cursor }).subscribe({
+    this.modelService.listVersions(this.id(), { statusId, cursor }).subscribe({
       next: (page) => {
         this.versions.update((versions) => [...versions, ...page.items]);
         this.nextCursor.set(page.next_cursor);
@@ -134,7 +131,7 @@ export class ModelDetail implements OnInit {
   }
 
   filterVersions(status: string): void {
-    this.statusFilter.set(status as ModelVersionStatus | '');
+    this.statusFilter.set(status);
     this.loadVersions();
   }
 
