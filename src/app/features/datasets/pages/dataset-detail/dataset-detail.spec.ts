@@ -3,7 +3,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Navigation, Router, provideRouter } from '@angular/router';
 
-import { DatasetDetail } from '../../models/dataset';
+import { DatasetDetail, DatasetVersionPage, LinkedModelVersionPage } from '../../models/dataset';
 import { DatasetDetailPage } from './dataset-detail';
 
 describe('DatasetDetailPage', () => {
@@ -55,7 +55,10 @@ describe('DatasetDetailPage', () => {
     http = TestBed.inject(HttpTestingController);
   });
 
+  const SECONDARY_URL = /^\/api\/v1\/(datasets\/\d+\/(versions|models)|users)\/$/;
+
   afterEach(() => {
+    http.match((request) => SECONDARY_URL.test(request.url));
     http.verify();
   });
 
@@ -323,6 +326,283 @@ describe('DatasetDetailPage', () => {
       fixture.detectChanges();
 
       expect(dialog()?.textContent).toContain('No se pudo eliminar el dataset.');
+    });
+  });
+
+  describe('versions and linked models', () => {
+    const versionsPage: DatasetVersionPage = {
+      items: [
+        {
+          id: 'snapshot-2',
+          dataset_id: 5,
+          version_number: 2,
+          storage_uri: 's3://biogestor-seed/datasets/5/v2/manifest.json',
+          checksum: 'abcdef0123456789'.repeat(4),
+          metadata: {},
+          created_by_id: 3,
+          created_at: '2026-12-09T14:05:00Z',
+        },
+      ],
+      next_cursor: null,
+    };
+
+    const linkedPage: LinkedModelVersionPage = {
+      items: [
+        {
+          id: 'model-version-1',
+          version_number: 1,
+          version_label: '1.0.0',
+          status: 'approved',
+          created_at: '2026-12-10T15:00:00Z',
+          model: { id: 'model-1', name: 'AquaVoice' },
+          dataset_usages: [
+            { dataset_version_id: 'snapshot-1', dataset_version_number: 1, usage_type: 'training' },
+            { dataset_version_id: 'snapshot-2', dataset_version_number: 2, usage_type: 'test' },
+          ],
+        },
+      ],
+      next_cursor: null,
+    };
+
+    const empty = { items: [], next_cursor: null };
+
+    function load(): void {
+      open('5');
+      http.expectOne('/api/v1/datasets/5/').flush(audioDataset);
+    }
+
+    function versionsRequest(cursor?: string) {
+      return http.expectOne(
+        (request) =>
+          request.url === '/api/v1/datasets/5/versions/' &&
+          request.params.get('cursor') === (cursor ?? null),
+      );
+    }
+
+    function linkedRequest(cursor?: string) {
+      return http.expectOne(
+        (request) =>
+          request.url === '/api/v1/datasets/5/models/' &&
+          request.params.get('cursor') === (cursor ?? null),
+      );
+    }
+
+    function usersRequest() {
+      return http.expectOne('/api/v1/users/');
+    }
+
+    function card(title: string): HTMLElement {
+      const cards = Array.from(
+        fixture.nativeElement.querySelectorAll('.list-card'),
+      ) as HTMLElement[];
+      return cards.find((section) => section.querySelector('h2')?.textContent?.trim() === title)!;
+    }
+
+    function rows(title: string): string[][] {
+      return (Array.from(card(title).querySelectorAll('tbody tr')) as HTMLElement[]).map((row) =>
+        (Array.from(row.querySelectorAll('td')) as HTMLElement[]).map(
+          (cell) => cell.textContent?.trim() ?? '',
+        ),
+      );
+    }
+
+    function button(title: string, label: string): HTMLButtonElement {
+      const buttons = Array.from(card(title).querySelectorAll('button')) as HTMLButtonElement[];
+      return buttons.find((item) => item.textContent?.trim() === label)!;
+    }
+
+    it('should show the version history with who registered each version', () => {
+      load();
+      versionsRequest().flush(versionsPage);
+      linkedRequest().flush(empty);
+      usersRequest().flush([{ id: 3, name: 'Dra. Ana Lima' }]);
+      fixture.detectChanges();
+
+      expect(rows('Historial de versiones')).toEqual([
+        [
+          'v2',
+          '09/12/2026 ' + new Date('2026-12-09T14:05:00Z').toTimeString().slice(0, 5),
+          'Dra. Ana Lima',
+          's3://biogestor-seed/datasets/5/v2/manifest.json',
+          'abcdef012345…',
+        ],
+      ]);
+      const checksum = card('Historial de versiones').querySelectorAll('td code')[1];
+      expect(checksum.getAttribute('title')).toBe('abcdef0123456789'.repeat(4));
+    });
+
+    it('should show a dash when the registrant cannot be resolved', () => {
+      load();
+      versionsRequest().flush(versionsPage);
+      linkedRequest().flush(empty);
+      usersRequest().flush('Error', { status: 500, statusText: 'Server Error' });
+      fixture.detectChanges();
+
+      expect(rows('Historial de versiones')[0][2]).toBe('—');
+    });
+
+    it('should explain when the dataset has no versions or linked models', () => {
+      load();
+      versionsRequest().flush(empty);
+      linkedRequest().flush(empty);
+      usersRequest().flush([]);
+      fixture.detectChanges();
+
+      expect(card('Historial de versiones').textContent).toContain(
+        'Este dataset todavía no tiene versiones registradas.',
+      );
+      expect(card('Modelos vinculados').textContent).toContain(
+        'Ningún modelo usa este dataset todavía.',
+      );
+      expect(card('Historial de versiones').querySelector('table')).toBeNull();
+      expect(card('Modelos vinculados').querySelector('table')).toBeNull();
+    });
+
+    it('should show loading messages while both sections are pending', () => {
+      load();
+      fixture.detectChanges();
+
+      expect(card('Historial de versiones').textContent).toContain('Cargando versiones...');
+      expect(card('Modelos vinculados').textContent).toContain('Cargando modelos vinculados...');
+    });
+
+    it('should load more versions with the next cursor', () => {
+      load();
+      versionsRequest().flush({ ...versionsPage, next_cursor: 'cursor-2' });
+      linkedRequest().flush(empty);
+      usersRequest().flush([]);
+      fixture.detectChanges();
+
+      button('Historial de versiones', 'Cargar más').click();
+      versionsRequest('cursor-2').flush({
+        items: [{ ...versionsPage.items[0], id: 'snapshot-1', version_number: 1 }],
+        next_cursor: null,
+      });
+      fixture.detectChanges();
+
+      expect(rows('Historial de versiones').map((row) => row[0])).toEqual(['v2', 'v1']);
+      expect(button('Historial de versiones', 'Cargar más')).toBeUndefined();
+    });
+
+    it('should show an error and retry the version history', () => {
+      load();
+      versionsRequest().flush('Error', { status: 500, statusText: 'Server Error' });
+      linkedRequest().flush(empty);
+      usersRequest().flush([]);
+      fixture.detectChanges();
+
+      expect(card('Historial de versiones').textContent).toContain(
+        'No se pudo cargar el historial de versiones.',
+      );
+
+      button('Historial de versiones', 'Reintentar').click();
+      versionsRequest().flush(versionsPage);
+      fixture.detectChanges();
+
+      expect(rows('Historial de versiones')).toHaveLength(1);
+    });
+
+    it('should list the linked models with their usage of the dataset', () => {
+      load();
+      versionsRequest().flush(empty);
+      linkedRequest().flush(linkedPage);
+      usersRequest().flush([]);
+      fixture.detectChanges();
+
+      expect(rows('Modelos vinculados')).toEqual([
+        ['AquaVoice', 'v1.0.0', 'Aprobado', 'Entrenamiento (v1) · Prueba (v2)', '10/12/2026'],
+      ]);
+    });
+
+    it('should link each linked model to its detail page', () => {
+      load();
+      versionsRequest().flush(empty);
+      linkedRequest().flush(linkedPage);
+      usersRequest().flush([]);
+      fixture.detectChanges();
+
+      const link = card('Modelos vinculados').querySelector('a.model-link');
+      expect(link?.getAttribute('href')).toBe('/models/model-1');
+    });
+
+    it('should use the version number when a linked version has no label', () => {
+      load();
+      versionsRequest().flush(empty);
+      linkedRequest().flush({
+        items: [{ ...linkedPage.items[0], version_label: null, version_number: 3 }],
+        next_cursor: null,
+      });
+      usersRequest().flush([]);
+      fixture.detectChanges();
+
+      expect(rows('Modelos vinculados')[0][1]).toBe('v3');
+    });
+
+    it('should load more linked models with the next cursor', () => {
+      load();
+      versionsRequest().flush(empty);
+      linkedRequest().flush({ ...linkedPage, next_cursor: 'cursor-2' });
+      usersRequest().flush([]);
+      fixture.detectChanges();
+
+      button('Modelos vinculados', 'Cargar más').click();
+      linkedRequest('cursor-2').flush({
+        items: [
+          {
+            ...linkedPage.items[0],
+            id: 'model-version-2',
+            model: { id: 'model-2', name: 'ShrimpEye' },
+          },
+        ],
+        next_cursor: null,
+      });
+      fixture.detectChanges();
+
+      expect(rows('Modelos vinculados').map((row) => row[0])).toEqual(['AquaVoice', 'ShrimpEye']);
+    });
+
+    it('should say the linked models are not available yet when the API returns 404', () => {
+      load();
+      versionsRequest().flush(empty);
+      linkedRequest().flush('Not found', { status: 404, statusText: 'Not Found' });
+      usersRequest().flush([]);
+      fixture.detectChanges();
+
+      expect(card('Modelos vinculados').textContent).toContain(
+        'Los modelos vinculados todavía no están disponibles.',
+      );
+      expect(button('Modelos vinculados', 'Reintentar')).toBeUndefined();
+    });
+
+    it('should show an error and retry the linked models', () => {
+      load();
+      versionsRequest().flush(empty);
+      linkedRequest().flush('Error', { status: 500, statusText: 'Server Error' });
+      usersRequest().flush([]);
+      fixture.detectChanges();
+
+      expect(card('Modelos vinculados').textContent).toContain(
+        'No se pudieron cargar los modelos vinculados.',
+      );
+
+      button('Modelos vinculados', 'Reintentar').click();
+      linkedRequest().flush(linkedPage);
+      fixture.detectChanges();
+
+      expect(rows('Modelos vinculados')).toHaveLength(1);
+    });
+
+    it('should keep the dataset visible when the extra sections fail', () => {
+      load();
+      versionsRequest().flush('Error', { status: 500, statusText: 'Server Error' });
+      linkedRequest().flush('Error', { status: 500, statusText: 'Server Error' });
+      usersRequest().flush('Error', { status: 500, statusText: 'Server Error' });
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.querySelector('h1').textContent.trim()).toBe(
+        'Cantos de tilapia',
+      );
+      expect(fields(0)[0]).toEqual(['Especie', 'Tilapia']);
     });
   });
 });

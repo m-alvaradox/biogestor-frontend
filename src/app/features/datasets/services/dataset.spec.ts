@@ -222,4 +222,52 @@ describe('DatasetService', () => {
       next_cursor: null,
     });
   });
+
+  it('should list the model versions linked to a dataset', () => {
+    const response = {
+      items: [
+        {
+          id: 'version-1',
+          version_number: 1,
+          version_label: '1.0.0',
+          status: 'approved',
+          created_at: '2026-12-10T15:00:00Z',
+          model: { id: 'model-1', name: 'AquaVoice' },
+          dataset_usages: [
+            { dataset_version_id: 'snapshot-1', dataset_version_number: 1, usage_type: 'training' },
+          ],
+        },
+      ],
+      next_cursor: null,
+    };
+
+    service.listLinkedModels(42).subscribe((page) => {
+      expect(page).toEqual(response);
+    });
+
+    const req = http.expectOne(
+      (request) =>
+        request.url === '/api/v1/datasets/42/models/' &&
+        request.params.get('limit') === '20' &&
+        !request.params.has('cursor'),
+    );
+
+    expect(req.request.method).toBe('GET');
+
+    req.flush(response);
+  });
+
+  it('should list linked model versions using a cursor', () => {
+    service.listLinkedModels(42, 'next-page-cursor').subscribe((page) => {
+      expect(page.items).toEqual([]);
+    });
+
+    http
+      .expectOne(
+        (request) =>
+          request.url === '/api/v1/datasets/42/models/' &&
+          request.params.get('cursor') === 'next-page-cursor',
+      )
+      .flush({ items: [], next_cursor: null });
+  });
 });

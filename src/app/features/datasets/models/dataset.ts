@@ -1,3 +1,5 @@
+import { DatasetUsageType, ModelVersionStatus } from '../../models/models/ml-model';
+
 export type DatasetType = 'audio' | 'image' | 'video' | 'csv' | 'text' | 'other';
 
 export type DatasetStatus = 'active' | 'processing' | 'archived' | 'error';
@@ -77,5 +79,31 @@ export interface DatasetVersion {
 
 export interface DatasetVersionPage {
   items: DatasetVersion[];
+  next_cursor: string | null;
+}
+
+export interface LinkedModel {
+  id: string;
+  name: string;
+}
+
+export interface LinkedDatasetUsage {
+  dataset_version_id: string;
+  dataset_version_number: number;
+  usage_type: DatasetUsageType;
+}
+
+export interface LinkedModelVersion {
+  id: string;
+  version_number: number;
+  version_label: string | null;
+  status: ModelVersionStatus;
+  created_at: string;
+  model: LinkedModel;
+  dataset_usages: LinkedDatasetUsage[];
+}
+
+export interface LinkedModelVersionPage {
+  items: LinkedModelVersion[];
   next_cursor: string | null;
 }
