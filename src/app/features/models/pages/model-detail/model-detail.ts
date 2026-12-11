@@ -6,10 +6,11 @@ import { UserService } from '../../../users/services/user';
 import { ModelStatusBadge } from '../../components/model-status-badge/model-status-badge';
 import { MlModel, ModelCatalogEntry, ModelVersion } from '../../models/ml-model';
 import {
+  DATASET_USAGE_LABELS,
   categoryLabel,
+  datasetVersionLabel,
   metricsSummary,
   typeLabel,
-  usageSummary,
   versionLabel,
 } from '../../models/ml-model-labels';
 import { MlModelService, loadErrorMessage } from '../../services/ml-model';
@@ -51,7 +52,8 @@ export class ModelDetail implements OnInit {
   readonly categoryLabel = categoryLabel;
   readonly versionLabel = versionLabel;
   readonly metricsSummary = metricsSummary;
-  readonly usageSummary = usageSummary;
+  readonly datasetVersionLabel = datasetVersionLabel;
+  readonly usageLabels = DATASET_USAGE_LABELS;
 
   readonly canManageModels = this.authService.canManageModels;
 

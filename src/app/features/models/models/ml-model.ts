@@ -41,6 +41,12 @@ export interface DatasetUsage {
   usage_type: DatasetUsageType;
 }
 
+export interface ModelVersionDatasetUsage extends DatasetUsage {
+  dataset_version_number?: number;
+  dataset_version_label?: string | null;
+  dataset?: { id: number; name: string };
+}
+
 export interface ModelVersion {
   id: string;
   model_id: string;
@@ -49,11 +55,11 @@ export interface ModelVersion {
   algorithm?: string | null;
   status: ModelVersionStatus | null;
   status_id?: string;
-  metrics: Record<string, number>;
+  metrics: Record<string, unknown> | null;
   parameters: Record<string, unknown>;
   artifact_uri: string;
   checksum: string | null;
-  dataset_usages: DatasetUsage[];
+  dataset_usages: ModelVersionDatasetUsage[];
   created_by_id: number;
   created_at: string;
 }

@@ -8,7 +8,11 @@ import { ConfirmDialog } from '../../../../shared/ui/confirm-dialog/confirm-dial
 import { ExternalReference } from '../../../../shared/ui/external-reference/external-reference';
 import { ModelStatusBadge } from '../../../models/components/model-status-badge/model-status-badge';
 import { MlModelService } from '../../../models/services/ml-model';
-import { DATASET_USAGE_LABELS, versionLabel } from '../../../models/models/ml-model-labels';
+import {
+  DATASET_USAGE_LABELS,
+  datasetVersionLabel,
+  versionLabel,
+} from '../../../models/models/ml-model-labels';
 import { UserService } from '../../../users/services/user';
 import { DatasetStatusBadge } from '../../components/dataset-status-badge/dataset-status-badge';
 import { DatasetTypeBadge } from '../../components/dataset-type-badge/dataset-type-badge';
@@ -41,7 +45,7 @@ export function usageText(usages: LinkedDatasetUsage[]): string {
   return usages
     .map(
       (usage) =>
-        `${DATASET_USAGE_LABELS[usage.usage_type] ?? usage.usage_type} (${usage.dataset_version_label || `v${usage.dataset_version_number}`})`,
+        `${DATASET_USAGE_LABELS[usage.usage_type] ?? usage.usage_type} (${datasetVersionLabel(usage)})`,
     )
     .join(' · ');
 }

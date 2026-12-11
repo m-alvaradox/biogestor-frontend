@@ -41,9 +41,21 @@ describe('ModelDetail', () => {
       artifact_uri: `s3://biogestor-artefactos/models/aquavoice/v${number}/model.bin`,
       checksum: 'a'.repeat(64),
       dataset_usages: [
-        { dataset_version_id: 'dv-1', usage_type: 'training' },
-        { dataset_version_id: 'dv-2', usage_type: 'training' },
-        { dataset_version_id: 'dv-3', usage_type: 'test' },
+        {
+          dataset_version_id: 'dv-1',
+          dataset_version_number: 1,
+          dataset_version_label: 'corte-junio',
+          dataset: { id: 42, name: 'Grabaciones' },
+          usage_type: 'training',
+        },
+        {
+          dataset_version_id: 'dv-2',
+          dataset_version_number: 2,
+          dataset_version_label: 'v2.0.1',
+          dataset: { id: 42, name: 'Grabaciones' },
+          usage_type: 'training',
+        },
+        { dataset_version_id: 'dv-3', dataset_version_number: 3, usage_type: 'test' },
       ],
       created_by_id: 1,
       created_at: '2026-11-21T10:00:00.000Z',
@@ -195,8 +207,17 @@ describe('ModelDetail', () => {
     );
     expect(text()).toContain('ResNet-50');
     expect(text()).toContain('Aprobado');
-    expect(text()).toContain('Acc 94.3% · F1 93.3%');
-    expect(text()).toContain('Entrenamiento: 2 · Prueba: 1');
+    expect(text()).toContain('accuracy: 0.943 · f1: 0.933');
+    expect(text()).not.toContain('94.3%');
+    const usageRows = Array.from(
+      fixture.nativeElement.querySelectorAll('tbody tr:first-child .dataset-usages li'),
+    ) as HTMLLIElement[];
+    expect(
+      usageRows.map((usage) => usage.querySelector('.version-chip')?.textContent?.trim()),
+    ).toEqual(['corte-junio', 'v2.0.1', 'v3']);
+    expect(usageRows[0].querySelector('a')?.getAttribute('href')).toBe('/datasets/42');
+    expect(usageRows[1].textContent).toContain('Entrenamiento');
+    expect(usageRows[2].textContent).toContain('Prueba');
     const artifacts = fixture.nativeElement.querySelectorAll('tbody tr app-external-reference');
     expect(artifacts).toHaveLength(2);
     expect(artifacts[0].textContent).toContain(
@@ -212,6 +233,19 @@ describe('ModelDetail', () => {
 
     expect(fixture.nativeElement.querySelectorAll('tbody tr').length).toBe(3);
     expect(button('Cargar más')).toBeUndefined();
+  });
+
+  it('should show a dash when no numeric historical metrics were stored', () => {
+    respondModel();
+    const page = versionPage(null, [1, 2]);
+    page.items[0].metrics = {};
+    page.items[1].metrics = { accuracy: null, note: 'pendiente' };
+    respondVersions(page);
+
+    const rows = Array.from(
+      fixture.nativeElement.querySelectorAll('tbody tr'),
+    ) as HTMLTableRowElement[];
+    expect(rows.map((row) => row.cells[4].textContent?.trim())).toEqual(['—', '—']);
   });
 
   it('should link HTTPS artifacts and keep S3 artifacts copyable', () => {

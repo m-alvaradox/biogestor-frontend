@@ -1,5 +1,4 @@
 import {
-  DatasetUsage,
   DatasetUsageType,
   MlModel,
   MlModelCategory,
@@ -45,10 +44,6 @@ export function categoryLabel(category: MlModelCategory | null | undefined): str
   return category ? (ML_MODEL_CATEGORY_LABELS[category] ?? category) : '—';
 }
 
-function percent(value: number): number {
-  return value <= 1 ? value * 100 : value;
-}
-
 export function versionLabel(version: {
   version_number: number;
   version_label?: string | null;
@@ -56,34 +51,27 @@ export function versionLabel(version: {
   return version.version_label || `v${version.version_number}`;
 }
 
-const METRIC_LABELS: Record<string, string> = {
-  accuracy: 'Acc',
-  precision: 'Prec',
-  recall: 'Rec',
-  f1: 'F1',
-  f1_score: 'F1',
-};
-
-export function metricsSummary(metrics: Record<string, number>): string {
-  const entries = Object.entries(metrics);
-  if (entries.length === 0) {
-    return '—';
-  }
-  return entries
-    .map(([key, value]) => {
-      const shown = key in METRIC_LABELS ? `${percent(value).toFixed(1)}%` : String(value);
-      return `${METRIC_LABELS[key] ?? key} ${shown}`;
-    })
-    .join(' · ');
+export function datasetVersionLabel(usage: {
+  dataset_version_id: string;
+  dataset_version_number?: number;
+  dataset_version_label?: string | null;
+}): string {
+  return (
+    usage.dataset_version_label ||
+    (usage.dataset_version_number === undefined
+      ? usage.dataset_version_id
+      : `v${usage.dataset_version_number}`)
+  );
 }
 
-export function usageSummary(usages: DatasetUsage[]): string {
-  if (usages.length === 0) {
+export function metricsSummary(metrics: Record<string, unknown> | null): string {
+  if (!metrics || typeof metrics !== 'object' || Array.isArray(metrics)) {
     return '—';
   }
-  return (Object.keys(DATASET_USAGE_LABELS) as DatasetUsageType[])
-    .map((type) => [type, usages.filter((usage) => usage.usage_type === type).length] as const)
-    .filter(([, count]) => count > 0)
-    .map(([type, count]) => `${DATASET_USAGE_LABELS[type]}: ${count}`)
-    .join(' · ');
+  return (
+    Object.entries(metrics)
+      .filter(([, value]) => typeof value === 'number' && Number.isFinite(value))
+      .map(([key, value]) => `${key}: ${value}`)
+      .join(' · ') || '—'
+  );
 }

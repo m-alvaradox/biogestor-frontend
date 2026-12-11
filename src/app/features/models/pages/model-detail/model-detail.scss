@@ -126,6 +126,23 @@ td {
   font-size: 12px;
 }
 
+.dataset-usages {
+  display: grid;
+  gap: 8px;
+  min-width: 200px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 6px;
+    overflow-wrap: anywhere;
+  }
+}
+
 .versions-header {
   display: flex;
   align-items: center;
