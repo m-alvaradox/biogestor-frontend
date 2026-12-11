@@ -10,6 +10,39 @@ import { Router, provideRouter } from '@angular/router';
 import { DatasetDetail } from '../../models/dataset';
 import { DatasetForm } from './dataset-form';
 
+function respondCatalog(http: HttpTestingController): void {
+  const types = [
+    ['audio', 'Audio'],
+    ['image', 'Imagen'],
+    ['video', 'Video'],
+    ['csv', 'CSV'],
+    ['text', 'Texto'],
+    ['other', 'Otro'],
+  ];
+  const statuses = [
+    ['active', 'Activo'],
+    ['processing', 'Procesando'],
+    ['archived', 'Archivado'],
+    ['error', 'Error'],
+  ];
+  for (const [category, labels] of [
+    ['dataset_type', types],
+    ['dataset_status', statuses],
+  ] as const) {
+    http.expectOne(`/api/v1/catalogs/${category}/?include_inactive=true`).flush({
+      items: [
+        ...labels.map(([code, name]) => ({
+          id: `${code}-id`,
+          legacy_code: code,
+          name,
+          is_active: true,
+        })),
+        { id: `${category}-retired`, name: 'Histórico', is_active: false },
+      ],
+    });
+  }
+}
+
 describe('DatasetForm', () => {
   let fixture: ComponentFixture<DatasetForm>;
   let component: DatasetForm;
@@ -29,7 +62,9 @@ describe('DatasetForm', () => {
     router = TestBed.inject(Router);
     vi.spyOn(router, 'navigate').mockResolvedValue(true);
     fixture.detectChanges();
+    respondCatalog(http);
     ownersRequest = http.expectOne('/api/v1/users/');
+    fixture.detectChanges();
   });
 
   afterEach(() => {
@@ -87,6 +122,36 @@ describe('DatasetForm', () => {
       'Otro',
     ]);
     expect(component.form.controls.status.value).toBe('active');
+  });
+
+  it('should send the UUIDs of newly created catalog labels', () => {
+    fillRequired();
+    component.selectNewType({
+      id: 'new-type-id',
+      category: 'dataset_type',
+      name: 'Telemetría',
+      parent_id: null,
+      is_active: true,
+      sort_order: 0,
+    });
+    component.selectNewStatus({
+      id: 'new-status-id',
+      category: 'dataset_status',
+      name: 'Validado',
+      parent_id: null,
+      is_active: true,
+      sort_order: 0,
+    });
+    submit();
+
+    const request = http.expectOne('/api/v1/datasets/');
+    expect(request.request.body).toMatchObject({
+      type_id: 'new-type-id',
+      status_id: 'new-status-id',
+    });
+    expect(request.request.body).not.toHaveProperty('type');
+    expect(request.request.body).not.toHaveProperty('status');
+    request.flush({ id: 4, name: 'Lote de audio de tilapia 002' });
   });
 
   it('should keep the researcher select disabled while the users load', () => {
@@ -368,6 +433,7 @@ describe('DatasetForm in edit mode', () => {
     vi.spyOn(router, 'navigate').mockResolvedValue(true);
     fixture.componentRef.setInput('id', '5');
     fixture.detectChanges();
+    respondCatalog(http);
     http.expectOne('/api/v1/users/').flush([
       { id: 2, name: 'Dra. Ana Lima' },
       { id: 3, name: 'Ing. Carlos Mora' },
@@ -386,6 +452,19 @@ describe('DatasetForm in edit mode', () => {
     http.expectOne('/api/v1/datasets/5/').flush(dataset);
     fixture.detectChanges();
   }
+
+  it('keeps an inactive assigned catalog label and omits it when editing the name', () => {
+    loadDataset({ ...detail, type: null, type_id: 'dataset_type-retired' });
+    const type = element<HTMLSelectElement>('#type');
+    expect(type.value).toBe('dataset_type-retired');
+    expect(type.selectedOptions[0].textContent).toContain('Histórico (inactivo)');
+    component.form.controls.name.setValue('Nombre actualizado');
+
+    element<HTMLFormElement>('form').dispatchEvent(new Event('submit'));
+    const request = http.expectOne('/api/v1/datasets/5/');
+    expect(request.request.body).toEqual({ name: 'Nombre actualizado' });
+    request.flush({ id: 5, name: 'Nombre actualizado' });
+  });
 
   function submit(): void {
     element<HTMLFormElement>('form').dispatchEvent(new Event('submit'));

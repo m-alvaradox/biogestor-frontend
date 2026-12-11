@@ -22,6 +22,7 @@ import {
 } from '../../models/ml-model';
 import { ML_MODEL_CATEGORY_LABELS } from '../../models/ml-model-labels';
 import { MlModelService } from '../../services/ml-model';
+import { QuickCatalogEntry } from '../../components/quick-catalog-entry/quick-catalog-entry';
 
 type FieldName =
   'name' | 'slug' | 'type_id' | 'subtype_id' | 'category' | 'description' | 'owner_id';
@@ -34,7 +35,7 @@ function notBlank(control: AbstractControl<string>): ValidationErrors | null {
 
 @Component({
   selector: 'app-model-form',
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, RouterLink, QuickCatalogEntry],
   templateUrl: './model-form.html',
   styleUrl: './model-form.scss',
 })
@@ -129,6 +130,18 @@ export class ModelForm implements OnInit {
       },
       error: () => this.catalogState.set('error'),
     });
+  }
+
+  selectNewType(entry: ModelCatalogEntry): void {
+    this.types.update((entries) => [...entries, entry]);
+    this.form.controls.type_id.setValue(entry.id);
+  }
+
+  selectNewSubtype(entry: ModelCatalogEntry): void {
+    this.subtypes.update((entries) => [...entries, entry]);
+    if (entry.parent_id === this.selectedType()) {
+      this.form.controls.subtype_id.setValue(entry.id);
+    }
   }
 
   loadOwners(): void {

@@ -71,13 +71,21 @@
             <label for="type">Tipo de dataset <span class="required">*</span></label>
             <select id="type" formControlName="type" [class.invalid]="errorFor('type')">
               <option value="" disabled>Selecciona un tipo...</option>
-              @for (option of typeOptions; track option[0]) {
-                <option [value]="option[0]">{{ option[1] }}</option>
+              @for (option of typeOptions(); track option.id) {
+                <option [value]="labelValue(option)">
+                  {{ option.name }}{{ option.is_active ? '' : ' (inactivo)' }}
+                </option>
               }
             </select>
             @if (errorFor('type'); as message) {
               <p class="field-error">{{ message }}</p>
             }
+            <app-quick-catalog-entry
+              category="dataset_type"
+              label="Crear tipo de dataset"
+              [disabled]="saving() || catalogState() !== 'ready'"
+              (created)="selectNewType($event)"
+            />
           </div>
 
           <div class="field">
@@ -251,24 +259,42 @@
             @if (form.controls.status.value === '') {
               <option value="" disabled>Sin estado</option>
             }
-            @for (option of statusOptions; track option[0]) {
-              <option [value]="option[0]">{{ option[1] }}</option>
+            @for (option of statusOptions(); track option.id) {
+              <option [value]="labelValue(option)">
+                {{ option.name }}{{ option.is_active ? '' : ' (inactivo)' }}
+              </option>
             }
           </select>
           @if (errorFor('status'); as message) {
             <p class="field-error">{{ message }}</p>
           }
+          <app-quick-catalog-entry
+            category="dataset_status"
+            label="Crear estado de dataset"
+            [disabled]="saving() || catalogState() !== 'ready'"
+            (created)="selectNewStatus($event)"
+          />
         </div>
       </section>
 
       <section class="card form-card actions-card" aria-label="Acciones del formulario">
+        @if (catalogState() === 'loading') {
+          <p class="hint" role="status">Cargando tipos y estados...</p>
+        } @else if (catalogState() === 'error') {
+          <p class="field-error" role="alert">No se pudieron cargar los tipos y estados.</p>
+          <button type="button" class="btn-secondary" (click)="loadCatalog()">Reintentar</button>
+        }
         <p class="hint">Los campos con <span class="required">*</span> son obligatorios.</p>
 
         @if (submitError()) {
           <p class="submit-error" role="alert">{{ submitError() }}</p>
         }
 
-        <button type="submit" class="btn-primary" [disabled]="saving()">
+        <button
+          type="submit"
+          class="btn-primary"
+          [disabled]="saving() || catalogState() !== 'ready'"
+        >
           {{ saving() ? 'Guardando...' : isEdit() ? 'Guardar cambios' : 'Guardar conjunto' }}
         </button>
         <a [routerLink]="cancelLink()" class="btn-secondary">Cancelar</a>

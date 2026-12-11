@@ -114,6 +114,12 @@
             @if (errorFor('type_id'); as message) {
               <p class="field-error">{{ message }}</p>
             }
+            <app-quick-catalog-entry
+              category="model_type"
+              label="Crear tipo"
+              [disabled]="saving() || catalogState() !== 'ready'"
+              (created)="selectNewType($event)"
+            />
           </div>
 
           <div class="field">
@@ -133,6 +139,13 @@
             @if (errorFor('subtype_id'); as message) {
               <p class="field-error">{{ message }}</p>
             }
+            <app-quick-catalog-entry
+              category="model_subtype"
+              label="Crear subtipo"
+              [parentId]="selectedType()"
+              [disabled]="saving() || catalogState() !== 'ready' || !selectedType()"
+              (created)="selectNewSubtype($event)"
+            />
           </div>
 
           <div class="field">

@@ -84,6 +84,12 @@
             @if (errorFor('status_id'); as message) {
               <p class="field-error">{{ message }}</p>
             }
+            <app-quick-catalog-entry
+              category="model_status"
+              label="Crear estado"
+              [disabled]="saving() || statusState() !== 'ready'"
+              (created)="selectNewStatus($event)"
+            />
           </div>
           <div class="field">
             <label for="algorithm">Algoritmo (opcional)</label>

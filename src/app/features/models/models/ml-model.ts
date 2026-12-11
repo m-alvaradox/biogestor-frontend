@@ -3,7 +3,8 @@ export type MlModelType =
 
 export type MlModelCategory = 'statistical' | 'computational';
 
-export type ModelCatalogCategory = 'model_type' | 'model_subtype' | 'model_status';
+export type ModelCatalogCategory =
+  'dataset_type' | 'dataset_status' | 'model_type' | 'model_subtype' | 'model_status';
 
 export interface ModelCatalogEntry {
   id: string;
@@ -12,6 +13,7 @@ export interface ModelCatalogEntry {
   parent_id: string | null;
   is_active: boolean;
   sort_order: number;
+  legacy_code?: string | null;
 }
 
 export type ModelVersionStatus = 'experimental' | 'evaluation' | 'approved' | 'obsolete';

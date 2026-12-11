@@ -10,6 +10,7 @@ import {
   Validators,
 } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
+import { forkJoin } from 'rxjs';
 import { classifyExternalReference } from '../../../../shared/utils/external-reference';
 import { DATASET_STATUS_LABELS, DATASET_TYPE_LABELS } from '../../models/dataset-labels';
 import {
@@ -24,6 +25,9 @@ import {
 } from '../../models/dataset';
 import { DatasetService } from '../../services/dataset';
 import { UserService } from '../../../users/services/user';
+import { QuickCatalogEntry } from '../../../models/components/quick-catalog-entry/quick-catalog-entry';
+import { MlModelService } from '../../../models/services/ml-model';
+import { ModelCatalogEntry } from '../../../models/models/ml-model';
 
 type FieldName = 'name' | 'type' | 'status' | 'description' | 'owner' | 'storage_uri';
 
@@ -79,7 +83,7 @@ function metadataValuesEqual(left: DatasetMetadata, right: DatasetMetadata): boo
 }
 
 @Component({
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, RouterLink, QuickCatalogEntry],
   selector: 'app-dataset-form',
   styleUrl: './dataset-form.scss',
   templateUrl: './dataset-form.html',
@@ -92,8 +96,21 @@ export class DatasetForm implements OnInit {
 
   readonly id = input<string>();
 
-  readonly typeOptions = Object.entries(DATASET_TYPE_LABELS) as [DatasetType, string][];
-  readonly statusOptions = Object.entries(DATASET_STATUS_LABELS) as [DatasetStatus, string][];
+  private readonly catalogService = inject(MlModelService);
+  private readonly types = signal<ModelCatalogEntry[]>([]);
+  private readonly statuses = signal<ModelCatalogEntry[]>([]);
+  private readonly historicalLabels = signal({ type: '', status: '' });
+  readonly catalogState = signal<'loading' | 'ready' | 'error'>('loading');
+  readonly typeOptions = computed(() =>
+    this.types().filter(
+      (entry) => entry.is_active || this.labelValue(entry) === this.historicalLabels().type,
+    ),
+  );
+  readonly statusOptions = computed(() =>
+    this.statuses().filter(
+      (entry) => entry.is_active || this.labelValue(entry) === this.historicalLabels().status,
+    ),
+  );
 
   readonly saving = signal(false);
   readonly submitError = signal('');
@@ -111,8 +128,8 @@ export class DatasetForm implements OnInit {
 
   private initialValues: {
     name: string;
-    type: DatasetType;
-    status: DatasetStatus | '';
+    type: string;
+    status: string;
     description: string;
     owner: number | null;
     storage_uri: string | null;
@@ -134,8 +151,8 @@ export class DatasetForm implements OnInit {
 
   readonly form = this.fb.group({
     name: ['', [Validators.required, Validators.maxLength(150)]],
-    type: ['' as DatasetType | '', Validators.required],
-    status: ['active' as DatasetStatus | ''],
+    type: ['', Validators.required],
+    status: ['active'],
     description: [''],
     owner: [{ value: null as number | null, disabled: true }],
     storage_uri: this.fb.control<string | null>('', [
@@ -163,9 +180,45 @@ export class DatasetForm implements OnInit {
   }
 
   ngOnInit(): void {
+    this.loadCatalog();
     if (this.isEdit()) {
       this.loadDataset();
     }
+  }
+
+  labelValue(entry: ModelCatalogEntry): string {
+    return entry.legacy_code ?? entry.id;
+  }
+
+  loadCatalog(): void {
+    this.catalogState.set('loading');
+    forkJoin({
+      types: this.catalogService.listCatalog('dataset_type'),
+      statuses: this.catalogService.listCatalog('dataset_status'),
+    }).subscribe({
+      next: ({ types, statuses }) => {
+        this.types.set(types);
+        this.statuses.set(statuses);
+        if (
+          !this.isEdit() &&
+          !statuses.some((entry) => entry.is_active && entry.legacy_code === 'active')
+        ) {
+          this.form.controls.status.setValue('');
+        }
+        this.catalogState.set('ready');
+      },
+      error: () => this.catalogState.set('error'),
+    });
+  }
+
+  selectNewType(entry: ModelCatalogEntry): void {
+    this.types.update((entries) => [...entries, entry]);
+    this.form.controls.type.setValue(entry.id);
+  }
+
+  selectNewStatus(entry: ModelCatalogEntry): void {
+    this.statuses.update((entries) => [...entries, entry]);
+    this.form.controls.status.setValue(entry.id);
   }
 
   loadDataset(): void {
@@ -214,7 +267,11 @@ export class DatasetForm implements OnInit {
   }
 
   save(): void {
-    if (this.saving() || (this.isEdit() && this.datasetId() === null)) {
+    if (
+      this.saving() ||
+      this.catalogState() !== 'ready' ||
+      (this.isEdit() && this.datasetId() === null)
+    ) {
       return;
     }
     this.submitError.set('');
@@ -271,10 +328,10 @@ export class DatasetForm implements OnInit {
       payload.name = value.name.trim();
     }
     if (value.type !== initial.type) {
-      payload.type = value.type as DatasetType;
+      this.assignType(payload, value.type);
     }
     if (value.status !== initial.status) {
-      payload.status = value.status as DatasetStatus;
+      this.assignStatus(payload, value.status);
     }
     if (value.description !== initial.description) {
       payload.description = textOrNull(value.description);
@@ -300,11 +357,14 @@ export class DatasetForm implements OnInit {
     const storageUri =
       dataset.storage_uri !== undefined ? dataset.storage_uri : dataset.storage.s3_uri;
     const metadata = dataset.metadata ?? {};
+    const type = dataset.type ?? dataset.type_id ?? '';
+    const status = dataset.status || dataset.status_id || '';
+    this.historicalLabels.set({ type, status });
 
     this.initialValues = {
       name: dataset.name,
-      type: dataset.type,
-      status: dataset.status || '',
+      type,
+      status,
       description,
       owner: dataset.owner?.id ?? null,
       storage_uri: storageUri,
@@ -313,8 +373,8 @@ export class DatasetForm implements OnInit {
 
     this.form.patchValue({
       name: dataset.name,
-      type: dataset.type,
-      status: dataset.status || '',
+      type,
+      status,
       description,
       storage_uri: storageUri,
     });
@@ -333,19 +393,35 @@ export class DatasetForm implements OnInit {
 
     const payload: DatasetCreatePayload = {
       name: value.name.trim(),
-      type: value.type as DatasetType,
-      status: value.status as DatasetStatus,
       description: textOrNull(value.description),
       owner: value.owner,
       storage_uri:
         value.storage_uri === '' || value.storage_uri === null ? null : value.storage_uri,
     };
+    this.assignType(payload, value.type);
+    this.assignStatus(payload, value.status);
 
     if (this.metadataFields.length > 0) {
       payload.metadata = this.buildMetadata();
     }
 
     return payload;
+  }
+
+  private assignType(payload: DatasetUpdatePayload, value: string): void {
+    if (Object.hasOwn(DATASET_TYPE_LABELS, value)) {
+      payload.type = value as DatasetType;
+    } else {
+      payload.type_id = value;
+    }
+  }
+
+  private assignStatus(payload: DatasetUpdatePayload, value: string): void {
+    if (Object.hasOwn(DATASET_STATUS_LABELS, value)) {
+      payload.status = value as DatasetStatus;
+    } else {
+      payload.status_id = value || null;
+    }
   }
 
   addMetadataField(): void {
@@ -476,6 +552,8 @@ export class DatasetForm implements OnInit {
           collect(messages as Record<string, unknown>, true);
         } else if (key === 's3_uri' && nested) {
           fieldErrors.storage_uri = message;
+        } else if (key === 'type_id' || key === 'status_id') {
+          fieldErrors[key === 'type_id' ? 'type' : 'status'] = message;
         } else if (key in this.form.controls) {
           fieldErrors[key as FieldName] = message;
         } else {

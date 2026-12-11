@@ -12,8 +12,12 @@ export interface DatasetOwner {
 export interface Dataset {
   id: number;
   name: string;
-  type: DatasetType;
+  type: DatasetType | null;
+  type_id?: string | null;
+  type_name?: string | null;
   status: DatasetStatus | '' | null;
+  status_id?: string | null;
+  status_name?: string | null;
   owner: DatasetOwner | null;
   created_at: string;
 }
@@ -57,8 +61,10 @@ export interface DatasetDetail extends Dataset {
 
 export interface DatasetCreatePayload {
   name: string;
-  type: DatasetType;
+  type?: DatasetType;
+  type_id?: string;
   status?: DatasetStatus;
+  status_id?: string | null;
   description?: string | null;
   metadata?: DatasetMetadata;
   storage_uri?: string | null;
@@ -73,7 +79,9 @@ export interface DatasetCreated {
 export interface DatasetUpdatePayload {
   name?: string;
   type?: DatasetType;
+  type_id?: string;
   status?: DatasetStatus;
+  status_id?: string | null;
   description?: string | null;
   metadata?: DatasetMetadata;
   storage_uri?: string | null;

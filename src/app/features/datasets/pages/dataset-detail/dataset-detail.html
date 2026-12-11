@@ -20,8 +20,8 @@
       <div>
         <h1>{{ dataset.name }}</h1>
         <div class="header-badges">
-          <app-dataset-type-badge [type]="dataset.type" />
-          <app-dataset-status-badge [status]="dataset.status" />
+          <app-dataset-type-badge [type]="dataset.type" [catalogName]="dataset.type_name" />
+          <app-dataset-status-badge [status]="dataset.status" [catalogName]="dataset.status_name" />
         </div>
         <p class="header-meta">
           Investigador: {{ dataset.owner?.name || '—' }} · Registrado el

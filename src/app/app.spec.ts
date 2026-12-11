@@ -17,6 +17,7 @@ describe('App', () => {
     user: () => null,
     canManageModels: vi.fn(() => false),
     canRegisterDatasetVersions: vi.fn(() => false),
+    canCreateCatalogEntries: () => false,
   };
 
   beforeEach(async () => {

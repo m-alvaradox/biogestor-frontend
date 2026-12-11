@@ -17,10 +17,11 @@ const STATUS_TONES: Record<DatasetStatus, BadgeTone> = {
 })
 export class DatasetStatusBadge {
   readonly status = input.required<DatasetStatus | '' | null>();
+  readonly catalogName = input<string | null>();
 
   readonly label = computed(() => {
     const status = this.status();
-    return status ? DATASET_STATUS_LABELS[status] : NO_STATUS_LABEL;
+    return this.catalogName() ?? (status ? DATASET_STATUS_LABELS[status] : NO_STATUS_LABEL);
   });
 
   readonly tone = computed<BadgeTone>(() => {

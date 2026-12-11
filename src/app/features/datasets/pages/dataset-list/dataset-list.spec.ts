@@ -55,6 +55,9 @@ describe('DatasetList', () => {
     component = fixture.componentInstance;
     http = TestBed.inject(HttpTestingController);
     fixture.detectChanges();
+    http.expectOne('/api/v1/catalogs/dataset_type/?include_inactive=true').flush({
+      items: [{ id: 'audio-id', name: 'Audio', is_active: true }],
+    });
   });
 
   afterEach(() => {
@@ -198,14 +201,17 @@ describe('DatasetList', () => {
     expect(fixture.nativeElement.querySelector('.success-message')).toBeNull();
   });
 
-  it('should keep unavailable controls disabled', () => {
+  it('should keep search disabled and filter by the selected catalog UUID', () => {
     respond(emptyPage);
 
     const searchInput = fixture.nativeElement.querySelector('.search-input');
     const typeFilter = fixture.nativeElement.querySelector('.type-filter');
 
     expect(searchInput.disabled).toBe(true);
-    expect(typeFilter.disabled).toBe(true);
+    expect(typeFilter.disabled).toBe(false);
+    typeFilter.value = 'audio-id';
+    typeFilter.dispatchEvent(new Event('change'));
+    http.expectOne('/api/v1/datasets/?type_id=audio-id').flush(emptyPage);
   });
 
   describe('delete', () => {

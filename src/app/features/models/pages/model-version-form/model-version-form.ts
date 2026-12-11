@@ -28,6 +28,7 @@ import {
 } from '../../models/ml-model';
 import { DATASET_USAGE_LABELS, versionLabel } from '../../models/ml-model-labels';
 import { MlModelService } from '../../services/ml-model';
+import { QuickCatalogEntry } from '../../components/quick-catalog-entry/quick-catalog-entry';
 
 type VersionField = 'version_label' | 'algorithm' | 'status_id' | 'artifact_uri' | 'checksum';
 
@@ -71,7 +72,7 @@ function validDatasetUsages(control: AbstractControl): ValidationErrors | null {
 
 @Component({
   selector: 'app-model-version-form',
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, RouterLink, QuickCatalogEntry],
   templateUrl: './model-version-form.html',
   styleUrl: './model-version-form.scss',
 })
@@ -143,6 +144,11 @@ export class ModelVersionForm implements OnInit {
       },
       error: () => this.statusState.set('error'),
     });
+  }
+
+  selectNewStatus(entry: ModelCatalogEntry): void {
+    this.statusOptions.update((entries) => [...entries, entry]);
+    this.form.controls.status_id.setValue(entry.id);
   }
 
   loadModel(): void {

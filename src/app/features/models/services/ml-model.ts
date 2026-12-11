@@ -49,6 +49,17 @@ export class MlModelService {
       .pipe(map(({ items }) => items));
   }
 
+  createCatalogEntry(
+    category: ModelCatalogCategory,
+    name: string,
+    parentId?: string,
+  ): Observable<ModelCatalogEntry> {
+    return this.http.post<ModelCatalogEntry>(`/api/v1/catalogs/${category}/`, {
+      name,
+      ...(parentId ? { parent_id: parentId } : {}),
+    });
+  }
+
   list(cursor?: string): Observable<MlModelPage> {
     return this.http.get<MlModelPage>(MODELS_URL, {
       params: pageParams(cursor),

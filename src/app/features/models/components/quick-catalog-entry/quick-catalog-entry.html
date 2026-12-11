@@ -1,0 +1,37 @@
+@if (canCreate()) {
+  @if (opened()) {
+    <div class="entry">
+      <input
+        type="text"
+        [attr.aria-label]="label()"
+        [value]="name()"
+        [disabled]="disabled() || saving()"
+        (input)="name.set($any($event.target).value)"
+        (keydown.enter)="$event.preventDefault(); save()"
+      />
+      <button
+        type="button"
+        class="btn-secondary"
+        [disabled]="disabled() || saving()"
+        (click)="save()"
+      >
+        Crear
+      </button>
+      <button type="button" class="btn-secondary" [disabled]="saving()" (click)="opened.set(false)">
+        Cancelar
+      </button>
+    </div>
+    @if (error(); as message) {
+      <p class="error" role="alert">{{ message }}</p>
+    }
+  } @else {
+    <button
+      type="button"
+      class="btn-secondary"
+      [disabled]="disabled()"
+      (click)="opened.set(true); error.set('')"
+    >
+      {{ label() }}
+    </button>
+  }
+}
