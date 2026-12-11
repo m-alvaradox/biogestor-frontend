@@ -122,6 +122,105 @@
         </div>
       </section>
 
+      <section class="card form-card" aria-labelledby="metadata-title">
+        <h2 id="metadata-title">Metadatos personalizados</h2>
+        <p class="field-hint">Agrega pares de nombre y valor. Los valores conservan su tipo.</p>
+
+        <div class="metadata-fields" formArrayName="metadata_fields">
+          @for (row of metadataFields.controls; track row; let i = $index) {
+            <div class="metadata-field" [formGroupName]="i">
+              <div class="metadata-field-inputs">
+                <input
+                  type="text"
+                  formControlName="key"
+                  placeholder="Nombre"
+                  [attr.aria-label]="'Nombre del metadato ' + (i + 1)"
+                  [class.invalid]="metadataFieldError(i)"
+                />
+                <select
+                  formControlName="value_type"
+                  [attr.aria-label]="'Tipo del metadato ' + (i + 1)"
+                >
+                  <option value="string">Texto</option>
+                  <option value="number">Número</option>
+                  <option value="boolean">Booleano</option>
+                  <option value="list">Lista JSON</option>
+                  <option value="object">Objeto JSON</option>
+                  <option value="null">Nulo</option>
+                </select>
+                @switch (row.controls.value_type.value) {
+                  @case ('boolean') {
+                    <select
+                      formControlName="value"
+                      [attr.aria-label]="'Valor del metadato ' + (i + 1)"
+                    >
+                      <option value="true">Verdadero</option>
+                      <option value="false">Falso</option>
+                    </select>
+                  }
+                  @case ('list') {
+                    <textarea
+                      rows="3"
+                      formControlName="value"
+                      placeholder='["valor", 1]'
+                      [attr.aria-label]="'Valor del metadato ' + (i + 1)"
+                      [class.invalid]="metadataFieldError(i)"
+                    ></textarea>
+                  }
+                  @case ('object') {
+                    <textarea
+                      rows="3"
+                      formControlName="value"
+                      placeholder='{"campo": "valor"}'
+                      [attr.aria-label]="'Valor del metadato ' + (i + 1)"
+                      [class.invalid]="metadataFieldError(i)"
+                    ></textarea>
+                  }
+                  @case ('null') {
+                    <input
+                      type="text"
+                      value="null"
+                      disabled
+                      [attr.aria-label]="'Valor del metadato ' + (i + 1)"
+                    />
+                  }
+                  @default {
+                    <input
+                      type="text"
+                      formControlName="value"
+                      [placeholder]="
+                        row.controls.value_type.value === 'number' ? 'Ej.: 42' : 'Valor'
+                      "
+                      [attr.aria-label]="'Valor del metadato ' + (i + 1)"
+                      [class.invalid]="metadataFieldError(i)"
+                    />
+                  }
+                }
+                <button
+                  type="button"
+                  class="btn-link-danger"
+                  (click)="removeMetadataField(i)"
+                  [attr.aria-label]="'Quitar el metadato ' + (i + 1)"
+                >
+                  Quitar
+                </button>
+              </div>
+              @if (metadataFieldError(i); as message) {
+                <p class="field-error">{{ message }}</p>
+              }
+            </div>
+          }
+        </div>
+
+        @if (metadataApiError()) {
+          <p class="field-error" role="alert">{{ metadataApiError() }}</p>
+        }
+
+        <button type="button" class="btn-add-field" (click)="addMetadataField()">
+          + Agregar metadato
+        </button>
+      </section>
+
       <section class="card form-card" aria-labelledby="storage-title">
         <h2 id="storage-title">Ubicación / referencia</h2>
 

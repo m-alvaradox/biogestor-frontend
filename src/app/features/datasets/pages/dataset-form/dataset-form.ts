@@ -1,11 +1,19 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
-import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import {
+  FormControl,
+  FormGroup,
+  NonNullableFormBuilder,
+  ReactiveFormsModule,
+  Validators,
+} from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { DATASET_STATUS_LABELS, DATASET_TYPE_LABELS } from '../../models/dataset-labels';
 import {
   DatasetCreatePayload,
   DatasetDetail,
+  DatasetMetadata,
+  DatasetMetadataValue,
   DatasetOwner,
   DatasetStatus,
   DatasetType,
@@ -18,9 +26,50 @@ type FieldName = 'name' | 'type' | 'status' | 'description' | 'owner' | 's3_uri'
 
 type LoadState = 'idle' | 'loading' | 'ready' | 'not-found' | 'error';
 
+type MetadataValueType = 'string' | 'number' | 'boolean' | 'list' | 'object' | 'null';
+
+type MetadataFieldGroup = FormGroup<{
+  key: FormControl<string>;
+  value_type: FormControl<MetadataValueType>;
+  value: FormControl<string>;
+}>;
+
 function textOrNull(value: string): string | null {
   const trimmed = value.trim();
   return trimmed === '' ? null : trimmed;
+}
+
+function metadataValueType(value: DatasetMetadataValue): MetadataValueType {
+  if (value === null) {
+    return 'null';
+  }
+  if (Array.isArray(value)) {
+    return 'list';
+  }
+  if (typeof value === 'object') {
+    return 'object';
+  }
+  if (typeof value === 'number') {
+    return 'number';
+  }
+  if (typeof value === 'boolean') {
+    return 'boolean';
+  }
+  return 'string';
+}
+
+function metadataValueInput(value: DatasetMetadataValue): string {
+  if (value === null) {
+    return '';
+  }
+  if (typeof value === 'object') {
+    return JSON.stringify(value, null, 2);
+  }
+  return String(value);
+}
+
+function metadataValuesEqual(left: DatasetMetadata, right: DatasetMetadata): boolean {
+  return JSON.stringify(left) === JSON.stringify(right);
 }
 
 @Component({
@@ -42,6 +91,7 @@ export class DatasetForm implements OnInit {
 
   readonly saving = signal(false);
   readonly submitError = signal('');
+  readonly metadataApiError = signal('');
   readonly serverErrors = signal<Partial<Record<FieldName, string>>>({});
   readonly owners = signal<DatasetOwner[]>([]);
   readonly ownersState = signal<'loading' | 'ready' | 'error'>('loading');
@@ -60,7 +110,10 @@ export class DatasetForm implements OnInit {
     description: string;
     owner: number | null;
     s3_uri: string;
+    metadata: DatasetMetadata;
   } | null = null;
+
+  readonly metadataFields = this.fb.array<MetadataFieldGroup>([]);
 
   readonly form = this.fb.group({
     name: ['', [Validators.required, Validators.maxLength(150)]],
@@ -69,15 +122,23 @@ export class DatasetForm implements OnInit {
     description: [''],
     owner: [{ value: null as number | null, disabled: true }],
     s3_uri: ['', Validators.maxLength(1024)],
+    metadata_fields: this.metadataFields,
   });
 
   constructor() {
+    this.metadataFields.addValidators(() =>
+      this.metadataFields.controls.some((_, index) => this.metadataFieldIssue(index))
+        ? { metadataFields: true }
+        : null,
+    );
+
     this.loadOwners();
 
     this.form.valueChanges.subscribe(() => {
       if (Object.keys(this.serverErrors()).length > 0) {
         this.serverErrors.set({});
       }
+      this.metadataApiError.set('');
     });
   }
 
@@ -198,6 +259,10 @@ export class DatasetForm implements OnInit {
     if (value.s3_uri !== initial.s3_uri) {
       payload.storage = { s3_uri: textOrNull(value.s3_uri) };
     }
+    const metadata = this.buildMetadata();
+    if (!metadataValuesEqual(metadata, initial.metadata)) {
+      payload.metadata = metadata;
+    }
 
     return payload;
   }
@@ -206,6 +271,7 @@ export class DatasetForm implements OnInit {
     const controls = this.form.controls;
     const description = dataset.description ?? '';
     const s3Uri = dataset.storage.s3_uri ?? '';
+    const metadata = dataset.metadata ?? {};
 
     this.form.patchValue({
       name: dataset.name,
@@ -215,6 +281,10 @@ export class DatasetForm implements OnInit {
       s3_uri: s3Uri,
     });
     controls.owner.setValue(dataset.owner?.id ?? null);
+    this.metadataFields.clear();
+    for (const [key, value] of Object.entries(metadata)) {
+      this.metadataFields.push(this.createMetadataField(key, value));
+    }
 
     this.initialValues = {
       name: dataset.name,
@@ -223,6 +293,7 @@ export class DatasetForm implements OnInit {
       description,
       owner: dataset.owner?.id ?? null,
       s3_uri: s3Uri,
+      metadata,
     };
 
     this.form.markAsPristine();
@@ -232,7 +303,7 @@ export class DatasetForm implements OnInit {
   private buildPayload(): DatasetCreatePayload {
     const value = this.form.getRawValue();
 
-    return {
+    const payload: DatasetCreatePayload = {
       name: value.name.trim(),
       type: value.type as DatasetType,
       status: value.status as DatasetStatus,
@@ -242,6 +313,103 @@ export class DatasetForm implements OnInit {
         s3_uri: textOrNull(value.s3_uri),
       },
     };
+
+    if (this.metadataFields.length > 0) {
+      payload.metadata = this.buildMetadata();
+    }
+
+    return payload;
+  }
+
+  addMetadataField(): void {
+    this.metadataFields.push(this.createMetadataField());
+  }
+
+  removeMetadataField(index: number): void {
+    this.metadataFields.removeAt(index);
+  }
+
+  metadataFieldError(index: number): string {
+    const row = this.metadataFields.at(index);
+    return row.touched || row.dirty ? this.metadataFieldIssue(index) : '';
+  }
+
+  private createMetadataField(key = '', value: DatasetMetadataValue = ''): MetadataFieldGroup {
+    const valueType = metadataValueType(value);
+    return this.fb.group({
+      key: [key],
+      value_type: [valueType],
+      value: [metadataValueInput(value)],
+    });
+  }
+
+  private metadataFieldIssue(index: number): string {
+    const rows = this.metadataFields.getRawValue();
+    const key = rows[index]?.key.trim() ?? '';
+    const value = rows[index]?.value.trim() ?? '';
+    const valueType = rows[index]?.value_type;
+
+    if (key === '') {
+      return 'Indica el nombre del campo.';
+    }
+    if (rows.findIndex((item) => item.key.trim() === key) !== index) {
+      return 'Este nombre ya está en la lista.';
+    }
+
+    if (valueType === 'number') {
+      const number = Number(value);
+      return value !== '' && Number.isFinite(number) ? '' : 'Introduce un número válido.';
+    }
+    if (valueType === 'boolean') {
+      return value === 'true' || value === 'false' ? '' : 'Selecciona verdadero o falso.';
+    }
+    if (valueType === 'list' || valueType === 'object') {
+      try {
+        const parsed = JSON.parse(value);
+        if (valueType === 'list' && Array.isArray(parsed)) {
+          return '';
+        }
+        if (
+          valueType === 'object' &&
+          parsed !== null &&
+          typeof parsed === 'object' &&
+          !Array.isArray(parsed)
+        ) {
+          return '';
+        }
+      } catch {
+        return 'Introduce JSON válido.';
+      }
+      return valueType === 'list' ? 'Introduce una lista JSON.' : 'Introduce un objeto JSON.';
+    }
+    return '';
+  }
+
+  private buildMetadata(): DatasetMetadata {
+    const metadata: DatasetMetadata = {};
+
+    for (const row of this.metadataFields.getRawValue()) {
+      const key = row.key.trim();
+      switch (row.value_type) {
+        case 'number':
+          metadata[key] = Number(row.value);
+          break;
+        case 'boolean':
+          metadata[key] = row.value === 'true';
+          break;
+        case 'list':
+        case 'object':
+          metadata[key] = JSON.parse(row.value) as DatasetMetadataValue;
+          break;
+        case 'null':
+          metadata[key] = null;
+          break;
+        default:
+          metadata[key] = row.value;
+      }
+    }
+
+    return metadata;
   }
 
   private loadOwners(): void {
@@ -276,7 +444,9 @@ export class DatasetForm implements OnInit {
     const collect = (source: Record<string, unknown>, nested: boolean) => {
       for (const [key, messages] of Object.entries(source)) {
         const message = Array.isArray(messages) ? `${messages[0]}` : `${messages}`;
-        if (key === 'storage' && typeof messages === 'object' && !Array.isArray(messages)) {
+        if (key === 'metadata') {
+          this.metadataApiError.set(message);
+        } else if (key === 'storage' && typeof messages === 'object' && !Array.isArray(messages)) {
           collect(messages as Record<string, unknown>, true);
         } else if (key in this.form.controls && nested === (key === 's3_uri')) {
           fieldErrors[key as FieldName] = message;

@@ -18,6 +18,15 @@ describe('DatasetDetailPage', () => {
     owner: { id: 3, name: 'Dra. Ana Lima' },
     created_at: '2026-10-20T15:30:00Z',
     description: 'Grabaciones nocturnas de tilapia.',
+    metadata: {
+      species: 'Tilapia',
+      legacy_species: 'Valor histórico',
+      sample_rate: 44100,
+      enabled: false,
+      tags: ['noche', 'lluvia'],
+      settings: { depth: 2 },
+      note: null,
+    },
     species: 'Tilapia',
     farm: 'Granja Norte',
     pool: 'P-01',
@@ -39,6 +48,7 @@ describe('DatasetDetailPage', () => {
     owner: null,
     created_at: '2026-10-18T10:00:00Z',
     description: null,
+    metadata: {},
     species: null,
     farm: null,
     pool: null,
@@ -103,14 +113,17 @@ describe('DatasetDetailPage', () => {
     expect(fixture.nativeElement.querySelector('.description-text').textContent.trim()).toBe(
       'Grabaciones nocturnas de tilapia.',
     );
-    expect(fields(0)).toEqual([
-      ['Especie', 'Tilapia'],
-      ['Granja', 'Granja Norte'],
-      ['Piscina', 'P-01'],
-      ['Fecha de captura', '01/10/2026'],
+    const metadataFields = fields(0);
+    expect(metadataFields.slice(0, 5)).toEqual([
+      ['species', 'Tilapia'],
+      ['legacy_species', 'Valor histórico'],
       ['sample_rate', '44100'],
-      ['channels', '2'],
+      ['enabled', 'false'],
+      ['tags', metadataFields[4][1]],
     ]);
+    expect(JSON.parse(metadataFields[4][1])).toEqual(['noche', 'lluvia']);
+    expect(JSON.parse(metadataFields[5][1])).toEqual({ depth: 2 });
+    expect(metadataFields[6]).toEqual(['note', 'null']);
     expect(fields(1)).toEqual([
       ['Ubicación / referencia', 's3://biogestor/datasets/5/'],
       ['Formato', '.WAV'],
@@ -132,7 +145,10 @@ describe('DatasetDetailPage', () => {
     expect(text()).toContain('Archivado');
     expect(text()).toContain('Investigador: —');
     expect(fixture.nativeElement.querySelector('.description-text').textContent.trim()).toBe('—');
-    expect(fields(0).map(([, value]) => value)).toEqual(['—', '—', '—', '—']);
+    expect(fields(0).map(([, value]) => value)).toEqual([]);
+    expect(
+      fixture.nativeElement.querySelector('[aria-labelledby="metadata-title"]').textContent,
+    ).toContain('No hay metadatos personalizados.');
     expect(fields(1).map(([, value]) => value)).toEqual(['—', '—', '—', '—']);
   });
 
@@ -144,11 +160,12 @@ describe('DatasetDetailPage', () => {
       farm: '',
       pool: '',
       type_metadata: {},
+      metadata: {},
       storage: { s3_uri: '', file_format: '', size_bytes: null, file_count: 0 },
     });
     fixture.detectChanges();
 
-    expect(fields(0).map(([, value]) => value)).toEqual(['—', '—', '—', '—']);
+    expect(fields(0).map(([, value]) => value)).toEqual([]);
     expect(fields(1).map(([, value]) => value)).toEqual(['—', '—', '—', '0']);
   });
 
@@ -611,7 +628,7 @@ describe('DatasetDetailPage', () => {
       expect(fixture.nativeElement.querySelector('h1').textContent.trim()).toBe(
         'Cantos de tilapia',
       );
-      expect(fields(0)[0]).toEqual(['Especie', 'Tilapia']);
+      expect(fields(0)[0]).toEqual(['species', 'Tilapia']);
     });
   });
 });

@@ -112,6 +112,13 @@ dd {
   overflow-wrap: anywhere;
 }
 
+pre {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: inherit;
+}
+
 code {
   font-size: 13px;
 }

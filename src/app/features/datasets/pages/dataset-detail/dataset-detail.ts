@@ -11,6 +11,7 @@ import { DatasetStatusBadge } from '../../components/dataset-status-badge/datase
 import { DatasetTypeBadge } from '../../components/dataset-type-badge/dataset-type-badge';
 import {
   DatasetDetail,
+  DatasetMetadataValue,
   DatasetVersion,
   LinkedDatasetUsage,
   LinkedModelVersion,
@@ -91,10 +92,11 @@ export class DatasetDetailPage implements OnInit {
   readonly usageText = usageText;
   readonly shortChecksum = shortChecksum;
 
-  readonly typeMetadata = computed(() =>
-    Object.entries(this.dataset()?.type_metadata ?? {}).map(([key, value]) => ({
+  readonly metadataEntries = computed(() =>
+    Object.entries(this.dataset()?.metadata ?? {}).map(([key, value]) => ({
       key,
-      value: typeof value === 'object' ? JSON.stringify(value) : String(value),
+      value: this.formatMetadataValue(value),
+      structured: typeof value === 'object' && value !== null,
     })),
   );
 
@@ -240,6 +242,16 @@ export class DatasetDetailPage implements OnInit {
 
   userName(id: number): string {
     return this.userNames().get(id) ?? '—';
+  }
+
+  private formatMetadataValue(value: DatasetMetadataValue): string {
+    if (value === null) {
+      return 'null';
+    }
+    if (typeof value === 'object') {
+      return JSON.stringify(value, null, 2);
+    }
+    return String(value);
   }
 
   private loadUsers(): void {

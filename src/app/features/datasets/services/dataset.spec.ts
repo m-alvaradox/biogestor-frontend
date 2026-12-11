@@ -65,6 +65,7 @@ describe('DatasetService', () => {
       owner: { id: 3, name: 'Dra. Ana Lima' },
       created_at: '2026-10-20T15:30:00Z',
       description: null,
+      metadata: { species: 'Tilapia', samples: 12, active: true },
       species: 'Tilapia',
       farm: 'Granja Norte',
       pool: 'P-01',
@@ -95,6 +96,7 @@ describe('DatasetService', () => {
       type: 'audio',
       status: 'active',
       description: null,
+      metadata: { species: 'Tilapia', samples: 12, active: true },
       owner: 2,
       storage: { s3_uri: null },
     };
