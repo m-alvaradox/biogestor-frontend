@@ -2,6 +2,7 @@ import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
+import { AuthService } from '../../../../core/auth/auth.service';
 import { FileSizePipe } from '../../../../shared/pipes/file-size/file-size';
 import { ConfirmDialog } from '../../../../shared/ui/confirm-dialog/confirm-dialog';
 import { ExternalReference } from '../../../../shared/ui/external-reference/external-reference';
@@ -21,6 +22,10 @@ import {
 import { DatasetService, deleteErrorMessage } from '../../services/dataset';
 
 function successMessageFrom(state: Record<string, unknown> | undefined): string {
+  const version = state?.['createdDatasetVersion'];
+  if (typeof version === 'string') {
+    return `Versión "${version}" registrada correctamente.`;
+  }
   const created = state?.['createdDataset'];
   if (typeof created === 'string') {
     return `Dataset "${created}" registrado correctamente.`;
@@ -70,6 +75,7 @@ export class DatasetDetailPage implements OnInit {
   private readonly userService = inject(UserService);
 
   readonly id = input.required<string>();
+  readonly canRegisterDatasetVersions = inject(AuthService).canRegisterDatasetVersions;
 
   private readonly navigationState = this.router.currentNavigation()?.extras.state;
 

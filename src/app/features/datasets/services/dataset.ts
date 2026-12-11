@@ -7,6 +7,8 @@ import {
   DatasetDetail,
   DatasetPage,
   DatasetUpdatePayload,
+  DatasetVersion,
+  DatasetVersionCreatePayload,
   DatasetVersionPage,
   LinkedModelVersionPage,
 } from '../models/dataset';
@@ -61,6 +63,13 @@ export class DatasetService {
     }
 
     return this.http.get<DatasetVersionPage>(`${DATASETS_URL}${datasetId}/versions/`, { params });
+  }
+
+  createVersion(
+    datasetId: number,
+    payload: DatasetVersionCreatePayload,
+  ): Observable<DatasetVersion> {
+    return this.http.post<DatasetVersion>(`${DATASETS_URL}${datasetId}/versions/`, payload);
   }
 
   listLinkedModels(datasetId: number, cursor?: string): Observable<LinkedModelVersionPage> {

@@ -97,6 +97,12 @@ export interface DatasetVersionPage {
   next_cursor: string | null;
 }
 
+export interface DatasetVersionCreatePayload {
+  version_label: string;
+  storage_uri: string;
+  checksum?: string;
+}
+
 export interface LinkedModel {
   id: string;
   name: string;

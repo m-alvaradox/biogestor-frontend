@@ -9,6 +9,7 @@ import {
 } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
+import { readFormProblem } from '../../../../shared/utils/form-problem';
 
 import { DatasetOwner } from '../../../datasets/models/dataset';
 import { UserService } from '../../../users/services/user';
@@ -26,14 +27,6 @@ type FieldName =
   'name' | 'slug' | 'type_id' | 'subtype_id' | 'category' | 'description' | 'owner_id';
 
 type LoadState = 'idle' | 'loading' | 'ready' | 'not-found' | 'error';
-
-interface ApiProblem {
-  detail?: string;
-  errors?: {
-    field: string;
-    message: string;
-  }[];
-}
 
 function notBlank(control: AbstractControl<string>): ValidationErrors | null {
   return control.value.trim() ? null : { required: true };
@@ -338,7 +331,7 @@ export class ModelForm implements OnInit {
   }
 
   private handleError(response: HttpErrorResponse): void {
-    const problem = response.error as ApiProblem | null;
+    const problem = readFormProblem(response.error);
 
     if (response.status === 409) {
       this.serverErrors.set({
@@ -349,19 +342,19 @@ export class ModelForm implements OnInit {
       return;
     }
 
-    if (response.status === 422) {
+    if (response.status === 400 || response.status === 422) {
       const errors: Partial<Record<FieldName, string>> = {};
 
-      for (const error of problem?.errors ?? []) {
-        const field = error.field.replace(/^\//, '') as FieldName;
+      for (const [pointer, message] of Object.entries(problem.fields)) {
+        const field = pointer.replace(/^\//, '') as FieldName;
 
         if (Object.hasOwn(this.form.controls, field)) {
-          errors[field] = error.message;
+          errors[field] = message;
         }
       }
 
       this.serverErrors.set(errors);
-      this.submitError.set(problem?.detail || 'Revisa los campos indicados.');
+      this.submitError.set(problem.fields[''] || problem.detail || 'Revisa los campos indicados.');
       return;
     }
 

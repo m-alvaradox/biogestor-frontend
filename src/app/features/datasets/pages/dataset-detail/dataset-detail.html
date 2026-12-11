@@ -98,6 +98,11 @@
 
     <section class="card list-card" aria-labelledby="versions-title">
       <h2 id="versions-title">Historial de versiones</h2>
+      @if (canRegisterDatasetVersions()) {
+        <a class="btn-secondary" [routerLink]="['/datasets', dataset.id, 'versions', 'new']">
+          Nueva versión
+        </a>
+      }
 
       @if (versions().length) {
         <div class="table-container">

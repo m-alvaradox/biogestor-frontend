@@ -10,7 +10,12 @@ import {
   Validators,
 } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { classifyExternalReference } from '../../../../shared/utils/external-reference';
+import { readFormProblem } from '../../../../shared/utils/form-problem';
+import {
+  CHECKSUM_PATTERN,
+  validVersionLabel,
+  validVersionReference,
+} from '../../../../shared/utils/version-form-validators';
 
 import { Dataset, DatasetVersion } from '../../../datasets/models/dataset';
 import { DatasetService } from '../../../datasets/services/dataset';
@@ -39,37 +44,6 @@ interface UsageState {
   nextCursor: string | null;
   loading: boolean;
   error: string;
-}
-
-interface ApiProblem {
-  detail?: string;
-  errors?: {
-    field: string;
-    message: string;
-  }[];
-}
-
-function validArtifactUri(control: AbstractControl): ValidationErrors | null {
-  const value = control.value as string;
-
-  if (!value) {
-    return null;
-  }
-
-  return classifyExternalReference(value) === 'invalid' ? { invalidArtifactUri: true } : null;
-}
-
-function validVersionLabel(control: AbstractControl): ValidationErrors | null {
-  const value = control.value as string;
-  const trimmed = value.trim();
-
-  if (!trimmed) {
-    return { required: true };
-  }
-  if (trimmed.length > 100) {
-    return { maxlength: { requiredLength: 100, actualLength: trimmed.length } };
-  }
-  return null;
 }
 
 function validDatasetUsages(control: AbstractControl): ValidationErrors | null {
@@ -136,8 +110,8 @@ export class ModelVersionForm implements OnInit {
     version_label: ['', validVersionLabel],
     algorithm: ['', Validators.maxLength(160)],
     status_id: [''],
-    artifact_uri: ['', [Validators.required, Validators.maxLength(2048), validArtifactUri]],
-    checksum: ['', Validators.pattern(/^[a-f0-9]{64}$/)],
+    artifact_uri: ['', [Validators.required, Validators.maxLength(2048), validVersionReference]],
+    checksum: ['', Validators.pattern(CHECKSUM_PATTERN)],
     dataset_usages: this.fb.array<UsageGroup>([], { validators: [validDatasetUsages] }),
   });
 
@@ -367,12 +341,15 @@ export class ModelVersionForm implements OnInit {
         : 'La referencia supera la longitud permitida.';
     }
 
-    if (control.hasError('invalidArtifactUri')) {
+    if (control.hasError('invalidReference')) {
       return 'Introduce una referencia HTTPS o s3:// válida.';
     }
 
     if (control.hasError('pattern')) {
       return 'Introduce un SHA-256 de 64 caracteres hexadecimales en minúsculas.';
+    }
+    if (control.hasError('invalidLabel')) {
+      return 'Introduce una etiqueta válida.';
     }
 
     return '';
@@ -470,11 +447,11 @@ export class ModelVersionForm implements OnInit {
   }
 
   private handleError(response: HttpErrorResponse): void {
-    const problem = response.error as ApiProblem | null;
+    const problem = readFormProblem(response.error);
 
     if (response.status === 409) {
       this.serverErrors.set({
-        '/version_label': problem?.detail || 'La etiqueta de versión ya existe para este modelo.',
+        '/version_label': problem.detail || 'La etiqueta de versión ya existe para este modelo.',
       });
 
       this.submitError.set('La etiqueta de versión debe ser única.');
@@ -482,14 +459,8 @@ export class ModelVersionForm implements OnInit {
     }
 
     if (response.status === 400 || response.status === 422) {
-      const errors: Record<string, string> = {};
-
-      for (const error of problem?.errors ?? []) {
-        errors[error.field] = error.message;
-      }
-
-      this.serverErrors.set(errors);
-      this.submitError.set(problem?.detail || 'Revisa los campos indicados.');
+      this.serverErrors.set(problem.fields);
+      this.submitError.set(problem.fields[''] || problem.detail || 'Revisa los campos indicados.');
       return;
     }
 

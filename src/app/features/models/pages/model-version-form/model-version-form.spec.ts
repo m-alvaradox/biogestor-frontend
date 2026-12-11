@@ -227,7 +227,7 @@ describe('ModelVersionForm', () => {
     ]) {
       component.form.controls.artifact_uri.setValue(reference);
       component.form.controls.artifact_uri.markAsTouched();
-      expect(component.form.controls.artifact_uri.errors).toEqual({ invalidArtifactUri: true });
+      expect(component.form.controls.artifact_uri.invalid).toBe(true);
       expect(component.errorFor('artifact_uri')).toContain('referencia HTTPS o s3:// válida');
     }
 
@@ -419,12 +419,16 @@ describe('ModelVersionForm', () => {
     expectVersionRequest().flush(
       {
         detail: 'Error de validación.',
-        errors: [{ field: '/checksum', message: 'Checksum inválido.' }],
+        errors: [
+          { field: '/checksum', message: 'Checksum inválido.' },
+          { field: '/artifact_uri', message: 'Referencia inválida.' },
+        ],
       },
       { status: 400, statusText: 'Bad Request' },
     );
 
     expect(component.errorFor('checksum')).toBe('Checksum inválido.');
+    expect(component.errorFor('artifact_uri')).toBe('Referencia inválida.');
   });
 
   it('should handle permission errors', () => {

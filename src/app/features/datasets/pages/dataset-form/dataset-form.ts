@@ -214,6 +214,9 @@ export class DatasetForm implements OnInit {
   }
 
   save(): void {
+    if (this.saving() || (this.isEdit() && this.datasetId() === null)) {
+      return;
+    }
     this.submitError.set('');
 
     if (this.form.invalid) {
