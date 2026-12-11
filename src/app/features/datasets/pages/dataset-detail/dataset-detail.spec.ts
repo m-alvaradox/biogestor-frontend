@@ -167,7 +167,12 @@ describe('DatasetDetailPage', () => {
   });
 
   it('should show the HTTPS normalization edge cases as text', () => {
-    for (const reference of ['https:///example.org', 'https://@example.org/x']) {
+    for (const reference of [
+      'https:///example.org',
+      'https://@example.org/x',
+      'https://127.000.0.1/x',
+      'https://%65xample.org/x',
+    ]) {
       open('5');
       http.expectOne('/api/v1/datasets/5/').flush({
         ...audioDataset,

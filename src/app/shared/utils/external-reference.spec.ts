@@ -6,7 +6,8 @@ describe('classifyExternalReference', () => {
     'https://dropbox.com/s/example',
     'https://example.org:8443/data',
     'https://127.0.0.1/data',
-    'https://[2001:db8::1]/data',
+    'https://[2001:0db8::1]/data',
+    'https://example.org/%20data',
     's3://bucket/prefix/',
     's3://bucket/object.json',
   ])('accepts %s', (reference) => {
@@ -22,6 +23,8 @@ describe('classifyExternalReference', () => {
     'https://example.org\\data',
     'https://example.org/data path',
     'https://999.999.999.999/data',
+    'https://127.000.0.1/x',
+    'https://%65xample.org/x',
     'http://example.org/data',
     'javascript:alert(1)',
     'data:text/plain,test',

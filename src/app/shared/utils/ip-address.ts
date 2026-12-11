@@ -1,8 +1,9 @@
 export function ipAddress(value: string): boolean {
-  if (value.startsWith('[') && value.endsWith(']')) {
+  if (value.includes(':')) {
+    const bracketed = value.startsWith('[') && value.endsWith(']') ? value : `[${value}]`;
     try {
-      const url = new URL(`http://${value}`);
-      return url.hostname === value;
+      const url = new URL(`http://${bracketed}`);
+      return url.hostname.startsWith('[') && url.hostname.endsWith(']');
     } catch {
       return false;
     }

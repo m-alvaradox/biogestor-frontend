@@ -55,6 +55,19 @@ function validHttpsReference(value: string): boolean {
     return false;
   }
 
+  const hostAndPort = parseHttpsAuthority(authority);
+  if (!hostAndPort) {
+    return false;
+  }
+
+  const { host, port } = hostAndPort;
+  if (
+    host.includes('%') ||
+    (port !== null && (!/^\d+$/.test(port) || Number(port) < 1 || Number(port) > 65535))
+  ) {
+    return false;
+  }
+
   let url: URL;
   try {
     url = new URL(value);
@@ -67,15 +80,13 @@ function validHttpsReference(value: string): boolean {
     !url.hostname ||
     url.username ||
     url.password ||
-    (url.port !== '' &&
-      (!/^\d+$/.test(url.port) || Number(url.port) < 1 || Number(url.port) > 65535)) ||
     value.includes('\\') ||
     [...value].some((character) => /\s/.test(character) || character.charCodeAt(0) < 32)
   ) {
     return false;
   }
 
-  const hostname = url.hostname.replace(/\.$/, '');
+  const hostname = host.replace(/^\[|\]$/g, '').replace(/\.$/, '');
   if (!ipAddress(hostname)) {
     const labels = hostname.split('.');
     if (
@@ -91,6 +102,34 @@ function validHttpsReference(value: string): boolean {
   }
 
   return true;
+}
+
+function parseHttpsAuthority(authority: string): { host: string; port: string | null } | null {
+  if (authority.startsWith('[')) {
+    const closingBracket = authority.indexOf(']');
+    if (closingBracket === -1) {
+      return null;
+    }
+
+    const host = authority.slice(0, closingBracket + 1);
+    const remainder = authority.slice(closingBracket + 1);
+    if (remainder === '') {
+      return { host, port: null };
+    }
+    if (!remainder.startsWith(':')) {
+      return null;
+    }
+    return { host, port: remainder.slice(1) };
+  }
+
+  const colon = authority.lastIndexOf(':');
+  if (colon === -1) {
+    return { host: authority, port: null };
+  }
+  if (authority.indexOf(':') !== colon) {
+    return null;
+  }
+  return { host: authority.slice(0, colon), port: authority.slice(colon + 1) };
 }
 
 export function classifyExternalReference(value: string): ExternalReferenceKind {
