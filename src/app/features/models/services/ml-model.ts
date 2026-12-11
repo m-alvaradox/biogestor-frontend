@@ -96,4 +96,8 @@ export class MlModelService {
   createVersion(modelId: string, payload: ModelVersionCreatePayload): Observable<ModelVersion> {
     return this.http.post<ModelVersion>(`${MODELS_URL}${modelId}/versions/`, payload);
   }
+
+  deleteVersion(modelId: string, versionId: string): Observable<void> {
+    return this.http.delete<void>(`${MODELS_URL}${modelId}/versions/${versionId}/`);
+  }
 }

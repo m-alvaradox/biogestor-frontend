@@ -5,6 +5,7 @@ import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { ConfirmDialog } from '../../../../shared/ui/confirm-dialog/confirm-dialog';
 import { ExternalReference } from '../../../../shared/ui/external-reference/external-reference';
+import { versionDeleteError } from '../../../../shared/utils/version-delete-error';
 import { ModelStatusBadge } from '../../../models/components/model-status-badge/model-status-badge';
 import { MlModelService } from '../../../models/services/ml-model';
 import {
@@ -77,7 +78,9 @@ export class DatasetDetailPage implements OnInit {
   private readonly userService = inject(UserService);
 
   readonly id = input.required<string>();
-  readonly canRegisterDatasetVersions = inject(AuthService).canRegisterDatasetVersions;
+  private readonly authService = inject(AuthService);
+  readonly canRegisterDatasetVersions = this.authService.canRegisterDatasetVersions;
+  readonly canDeleteDatasetVersions = this.authService.canDeleteDatasetVersions;
 
   private readonly navigationState = this.router.currentNavigation()?.extras.state;
 
@@ -95,6 +98,10 @@ export class DatasetDetailPage implements OnInit {
   readonly versionsCursor = signal<string | null>(null);
   readonly versionsLoading = signal(false);
   readonly versionsError = signal('');
+  readonly versionToDelete = signal<DatasetVersion | null>(null);
+  readonly deletingVersion = signal(false);
+  readonly versionDeleteError = signal('');
+  readonly versionDeleteSuccess = signal('');
   readonly userNames = signal<Map<number, string>>(new Map());
 
   readonly linkedModels = signal<LinkedModelVersion[]>([]);
@@ -218,6 +225,44 @@ export class DatasetDetailPage implements OnInit {
     if (cursor) {
       this.loadVersions(cursor);
     }
+  }
+
+  askDeleteVersion(version: DatasetVersion): void {
+    this.versionDeleteError.set('');
+    this.versionDeleteSuccess.set('');
+    this.versionToDelete.set(version);
+  }
+
+  cancelDeleteVersion(): void {
+    this.versionToDelete.set(null);
+  }
+
+  confirmDeleteVersion(): void {
+    const dataset = this.dataset();
+    const version = this.versionToDelete();
+    if (
+      !dataset ||
+      version?.has_links !== false ||
+      this.deletingVersion() ||
+      !this.canDeleteDatasetVersions()
+    ) {
+      return;
+    }
+
+    this.deletingVersion.set(true);
+    this.versionDeleteError.set('');
+    this.datasetService.deleteVersion(dataset.id, version.id).subscribe({
+      next: () => {
+        this.versions.update((versions) => versions.filter(({ id }) => id !== version.id));
+        this.versionToDelete.set(null);
+        this.versionDeleteSuccess.set(`Versión «${versionLabel(version)}» eliminada.`);
+        this.deletingVersion.set(false);
+      },
+      error: (response: HttpErrorResponse) => {
+        this.versionDeleteError.set(versionDeleteError(response));
+        this.deletingVersion.set(false);
+      },
+    });
   }
 
   loadLinkedModels(cursor?: string): void {

@@ -111,6 +111,33 @@ describe('ModelDetail', () => {
     fixture.detectChanges();
   }
 
+  it('protects linked versions and shows a conflict if a link appears before deletion', () => {
+    canManageModels.set(true);
+    const page = versionPage(null, [1, 2]);
+    page.items[0].dataset_usages = [];
+    respondModel();
+    respondVersions(page);
+
+    const root = fixture.nativeElement as HTMLElement;
+    const actions = root.querySelectorAll<HTMLButtonElement>(
+      'button[aria-label^="Eliminar versión"]',
+    );
+    expect(actions).toHaveLength(1);
+    expect(text()).toContain('Con vínculos');
+    actions[0].click();
+    fixture.detectChanges();
+    const dialog = root.querySelector('[role="alertdialog"]')!;
+    expect(dialog.textContent).toContain('2.1.0');
+    dialog.querySelector<HTMLButtonElement>('.btn-confirm')!.click();
+    const request = http.expectOne(`${VERSIONS_URL}version-1/`);
+    expect(request.request.method).toBe('DELETE');
+    request.flush(null, { status: 409, statusText: 'Conflict' });
+    fixture.detectChanges();
+
+    expect(dialog.textContent).toContain('La versión tiene vínculos registrados.');
+    expect(root.querySelectorAll('tbody tr')).toHaveLength(2);
+  });
+
   it('should display catalog type and subtype without the category', () => {
     respondModel({
       ...model,

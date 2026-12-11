@@ -75,6 +75,10 @@ export class DatasetService {
     return this.http.post<DatasetVersion>(`${DATASETS_URL}${datasetId}/versions/`, payload);
   }
 
+  deleteVersion(datasetId: number, versionId: string): Observable<void> {
+    return this.http.delete<void>(`${DATASETS_URL}${datasetId}/versions/${versionId}/`);
+  }
+
   listLinkedModels(datasetId: number, cursor?: string): Observable<LinkedModelVersionPage> {
     let params = new HttpParams().set('limit', 20);
 

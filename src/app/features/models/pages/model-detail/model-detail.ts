@@ -16,9 +16,11 @@ import {
 import { MlModelService, loadErrorMessage } from '../../services/ml-model';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { ExternalReference } from '../../../../shared/ui/external-reference/external-reference';
+import { ConfirmDialog } from '../../../../shared/ui/confirm-dialog/confirm-dialog';
+import { versionDeleteError } from '../../../../shared/utils/version-delete-error';
 
 @Component({
-  imports: [DatePipe, RouterLink, ModelStatusBadge, ExternalReference],
+  imports: [DatePipe, RouterLink, ModelStatusBadge, ExternalReference, ConfirmDialog],
   selector: 'app-model-detail',
   styleUrl: './model-detail.scss',
   templateUrl: './model-detail.html',
@@ -44,6 +46,10 @@ export class ModelDetail implements OnInit {
   readonly versionsError = signal('');
   readonly versionsUnavailable = signal(false);
   readonly statusFilter = signal('');
+  readonly versionToDelete = signal<ModelVersion | null>(null);
+  readonly deletingVersion = signal(false);
+  readonly versionDeleteError = signal('');
+  readonly versionDeleteSuccess = signal('');
 
   readonly statuses = signal<ModelCatalogEntry[]>([]);
   readonly statusNames = computed(() => new Map(this.statuses().map(({ id, name }) => [id, name])));
@@ -141,6 +147,43 @@ export class ModelDetail implements OnInit {
     if (cursor) {
       this.loadVersions(cursor);
     }
+  }
+
+  askDeleteVersion(version: ModelVersion): void {
+    this.versionDeleteError.set('');
+    this.versionDeleteSuccess.set('');
+    this.versionToDelete.set(version);
+  }
+
+  cancelDeleteVersion(): void {
+    this.versionToDelete.set(null);
+  }
+
+  confirmDeleteVersion(): void {
+    const version = this.versionToDelete();
+    if (
+      !version ||
+      version.dataset_usages.length ||
+      this.deletingVersion() ||
+      !this.canManageModels()
+    ) {
+      return;
+    }
+
+    this.deletingVersion.set(true);
+    this.versionDeleteError.set('');
+    this.modelService.deleteVersion(this.id(), version.id).subscribe({
+      next: () => {
+        this.versions.update((versions) => versions.filter(({ id }) => id !== version.id));
+        this.versionToDelete.set(null);
+        this.versionDeleteSuccess.set(`Versión «${versionLabel(version)}» eliminada.`);
+        this.deletingVersion.set(false);
+      },
+      error: (response: HttpErrorResponse) => {
+        this.versionDeleteError.set(versionDeleteError(response));
+        this.deletingVersion.set(false);
+      },
+    });
   }
 
   private loadOwner(ownerId: number | null | undefined): void {

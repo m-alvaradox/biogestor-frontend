@@ -2,13 +2,16 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Navigation, Router, provideRouter } from '@angular/router';
+import { signal } from '@angular/core';
 
+import { AuthService } from '../../../../core/auth/auth.service';
 import { DatasetDetail, DatasetVersionPage, LinkedModelVersionPage } from '../../models/dataset';
 import { DatasetDetailPage } from './dataset-detail';
 
 describe('DatasetDetailPage', () => {
   let fixture: ComponentFixture<DatasetDetailPage>;
   let http: HttpTestingController;
+  const canDeleteDatasetVersions = signal(false);
 
   const audioDataset: DatasetDetail = {
     id: 5,
@@ -58,9 +61,18 @@ describe('DatasetDetailPage', () => {
   };
 
   beforeEach(async () => {
+    canDeleteDatasetVersions.set(false);
     await TestBed.configureTestingModule({
       imports: [DatasetDetailPage],
-      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        {
+          provide: AuthService,
+          useValue: { canRegisterDatasetVersions: signal(false), canDeleteDatasetVersions },
+        },
+      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(DatasetDetailPage);
@@ -491,6 +503,32 @@ describe('DatasetDetailPage', () => {
       const buttons = Array.from(card(title).querySelectorAll('button')) as HTMLButtonElement[];
       return buttons.find((item) => item.textContent?.trim() === label)!;
     }
+
+    it('offers deletion only for an unlinked version and removes it after confirmation', () => {
+      const version = { ...versionsPage.items[0], has_links: false };
+      const linked = { ...version, id: 'linked', version_label: 'vinculada', has_links: true };
+      load();
+      versionsRequest().flush({ items: [version, linked], next_cursor: null });
+      fixture.detectChanges();
+      expect(card('Historial de versiones').querySelector('.btn-danger')).toBeNull();
+
+      canDeleteDatasetVersions.set(true);
+      fixture.detectChanges();
+      expect(rows('Historial de versiones')[1].at(-1)).toBe('Con vínculos');
+      button('Historial de versiones', 'Eliminar').click();
+      fixture.detectChanges();
+      const dialog = fixture.nativeElement.querySelector('[role="alertdialog"]');
+      expect(dialog.textContent).toContain('revision-diciembre');
+      dialog.querySelector('.btn-confirm').click();
+
+      const request = http.expectOne('/api/v1/datasets/5/versions/snapshot-2/');
+      expect(request.request.method).toBe('DELETE');
+      request.flush(null, { status: 204, statusText: 'No Content' });
+      fixture.detectChanges();
+      expect(rows('Historial de versiones')).toHaveLength(1);
+      expect(rows('Historial de versiones')[0][0]).toBe('vinculada');
+      expect(text()).toContain('Versión «revision-diciembre» eliminada.');
+    });
 
     it('shows migrated catalog labels, both historical snapshots and their exact linked usages', () => {
       open('5');

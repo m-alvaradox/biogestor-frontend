@@ -98,6 +98,21 @@
         </a>
       }
 
+      @if (versionDeleteSuccess()) {
+        <p class="success-message" role="status">{{ versionDeleteSuccess() }}</p>
+      }
+      @if (versionToDelete(); as version) {
+        <app-confirm-dialog
+          [open]="true"
+          title="Eliminar versión del dataset"
+          [message]="'¿Eliminar «' + versionLabel(version) + '»? Esta acción no se puede deshacer.'"
+          [busy]="deletingVersion()"
+          [error]="versionDeleteError()"
+          (confirmed)="confirmDeleteVersion()"
+          (cancelled)="cancelDeleteVersion()"
+        />
+      }
+
       @if (versions().length) {
         <div class="table-container">
           <table>
@@ -108,6 +123,9 @@
                 <th scope="col">Registrado por</th>
                 <th scope="col">Ubicación</th>
                 <th scope="col">Checksum</th>
+                @if (canDeleteDatasetVersions()) {
+                  <th scope="col">Acciones</th>
+                }
               </tr>
             </thead>
             <tbody>
@@ -128,6 +146,25 @@
                       —
                     }
                   </td>
+                  @if (canDeleteDatasetVersions()) {
+                    <td>
+                      @if (version.has_links === false) {
+                        <button
+                          type="button"
+                          class="btn-danger"
+                          [attr.aria-label]="'Eliminar versión ' + versionLabel(version)"
+                          [disabled]="versionsLoading() || deletingVersion()"
+                          (click)="askDeleteVersion(version)"
+                        >
+                          Eliminar
+                        </button>
+                      } @else if (version.has_links) {
+                        <span class="muted">Con vínculos</span>
+                      } @else {
+                        —
+                      }
+                    </td>
+                  }
                 </tr>
               }
             </tbody>
@@ -144,7 +181,12 @@
         </div>
       } @else if (versionsCursor()) {
         <div class="list-state">
-          <button type="button" class="btn-secondary" (click)="loadMoreVersions()">
+          <button
+            type="button"
+            class="btn-secondary"
+            [disabled]="deletingVersion()"
+            (click)="loadMoreVersions()"
+          >
             Cargar más
           </button>
         </div>

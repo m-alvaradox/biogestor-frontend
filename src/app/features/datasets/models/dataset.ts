@@ -94,6 +94,7 @@ export interface DatasetUpdatePayload {
 }
 
 export interface DatasetVersion {
+  has_links?: boolean;
   id: string;
   dataset_id: number;
   version_number: number;
