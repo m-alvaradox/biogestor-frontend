@@ -45,10 +45,13 @@ export type DatasetMetadataValue =
   | { [key: string]: DatasetMetadataValue };
 
 export type DatasetMetadata = Record<string, DatasetMetadataValue>;
+export type DatasetTemporalMetadataType = 'date' | 'datetime';
+export type DatasetMetadataTypes = Partial<Record<string, DatasetTemporalMetadataType>>;
 
 export interface DatasetDetail extends Dataset {
   description: string | null;
   metadata: DatasetMetadata;
+  metadata_types?: DatasetMetadataTypes;
   storage_uri?: string | null;
   species: string | null;
   farm: string | null;
@@ -67,6 +70,7 @@ export interface DatasetCreatePayload {
   status_id?: string | null;
   description?: string | null;
   metadata?: DatasetMetadata;
+  metadata_types?: DatasetMetadataTypes;
   storage_uri?: string | null;
   owner?: number | null;
 }
@@ -84,6 +88,7 @@ export interface DatasetUpdatePayload {
   status_id?: string | null;
   description?: string | null;
   metadata?: DatasetMetadata;
+  metadata_types?: DatasetMetadataTypes;
   storage_uri?: string | null;
   owner?: number | null;
 }

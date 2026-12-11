@@ -94,7 +94,7 @@ describe('DatasetForm', () => {
 
   function addMetadata(
     key: string,
-    valueType: 'string' | 'number' | 'boolean' | 'list' | 'object' | 'null',
+    valueType: 'string' | 'number' | 'boolean' | 'list' | 'object' | 'null' | 'date' | 'datetime',
     value = '',
   ): void {
     component.addMetadataField();
@@ -304,6 +304,37 @@ describe('DatasetForm', () => {
     http.expectNone('/api/v1/datasets/');
     expect(component.metadataFieldError(0)).toBe('Indica el nombre del campo.');
     expect(component.metadataFieldError(2)).toBe('Este nombre ya está en la lista.');
+  });
+
+  it('should submit temporal metadata with explicit types and preserve the offset', () => {
+    fillRequired();
+    addMetadata('Capture', 'date', '2024-02-29');
+    addMetadata('Recorded', 'datetime', '2024-02-29T14:30:42.123456-05:00');
+    addMetadata('Legacy', 'string', '2024-02-29');
+    fixture.detectChanges();
+
+    expect(element<HTMLInputElement>('input[formControlName="value"]').type).toBe('date');
+    submit();
+
+    const request = http.expectOne('/api/v1/datasets/');
+    expect(request.request.body.metadata).toEqual({
+      Capture: '2024-02-29',
+      Recorded: '2024-02-29T14:30:42.123456-05:00',
+      Legacy: '2024-02-29',
+    });
+    expect(request.request.body.metadata_types).toEqual({ Capture: 'date', Recorded: 'datetime' });
+    request.flush({ id: 9, name: 'Lote de audio de tilapia 002' });
+  });
+
+  it('should reject impossible dates and datetimes without offsets', () => {
+    fillRequired();
+    addMetadata('Capture', 'date', '2026-02-29');
+    addMetadata('Recorded', 'datetime', '2024-02-29T14:30');
+    submit();
+
+    http.expectNone('/api/v1/datasets/');
+    expect(component.metadataFieldError(0)).toBe('Introduce una fecha válida.');
+    expect(component.metadataFieldError(1)).toContain('desfase horario');
   });
 
   it('should reject invalid JSON metadata values', () => {
@@ -562,6 +593,22 @@ describe('DatasetForm in edit mode', () => {
       ),
     );
     expect(Object.hasOwn(body.metadata, '__proto__')).toBe(true);
+  });
+
+  it('should reopen temporal types and preserve historical strings when changing a type', () => {
+    loadDataset({
+      ...detail,
+      metadata: { capture: '2024-02-29', historical: '2024-02-29' },
+      metadata_types: { capture: 'date' },
+    });
+    expect(component.metadataFields.getRawValue()).toEqual([
+      { key: 'capture', value_type: 'date', value: '2024-02-29' },
+      { key: 'historical', value_type: 'string', value: '2024-02-29' },
+    ]);
+
+    component.metadataFields.at(0).controls.value_type.setValue('string');
+    submit();
+    expect(http.expectOne('/api/v1/datasets/5/').request.body).toEqual({ metadata_types: {} });
   });
 
   it('should reject exact duplicate keys and names containing only spaces', () => {

@@ -17,9 +17,11 @@ import {
   DatasetCreatePayload,
   DatasetDetail,
   DatasetMetadata,
+  DatasetMetadataTypes,
   DatasetMetadataValue,
   DatasetOwner,
   DatasetStatus,
+  DatasetTemporalMetadataType,
   DatasetType,
   DatasetUpdatePayload,
 } from '../../models/dataset';
@@ -33,7 +35,8 @@ type FieldName = 'name' | 'type' | 'status' | 'description' | 'owner' | 'storage
 
 type LoadState = 'idle' | 'loading' | 'ready' | 'not-found' | 'error';
 
-type MetadataValueType = 'string' | 'number' | 'boolean' | 'list' | 'object' | 'null';
+type MetadataValueType =
+  'string' | 'number' | 'boolean' | 'list' | 'object' | 'null' | DatasetTemporalMetadataType;
 
 type MetadataFieldGroup = FormGroup<{
   key: FormControl<string>;
@@ -78,8 +81,32 @@ function metadataValueInput(value: DatasetMetadataValue): string {
   return String(value);
 }
 
-function metadataValuesEqual(left: DatasetMetadata, right: DatasetMetadata): boolean {
+function metadataValuesEqual(
+  left: DatasetMetadata | DatasetMetadataTypes,
+  right: DatasetMetadata | DatasetMetadataTypes,
+): boolean {
   return JSON.stringify(left) === JSON.stringify(right);
+}
+
+function isTemporalMetadataType(type: MetadataValueType): type is DatasetTemporalMetadataType {
+  return type === 'date' || type === 'datetime';
+}
+
+function validMetadataDate(value: string): boolean {
+  if (!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(value) || value.startsWith('0000')) {
+    return false;
+  }
+  const date = new Date(value + 'T00:00:00Z');
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+function validMetadataDateTime(value: string): boolean {
+  return (
+    validMetadataDate(value.slice(0, 10)) &&
+    /^.{10}T(?:[01][0-9]|2[0-3]):[0-5][0-9](?::[0-5][0-9](?:\.[0-9]{1,6})?)?(?:Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])$/.test(
+      value,
+    )
+  );
 }
 
 @Component({
@@ -134,6 +161,7 @@ export class DatasetForm implements OnInit {
     owner: number | null;
     storage_uri: string | null;
     metadata: DatasetMetadata;
+    metadata_types: DatasetMetadataTypes;
   } | null = null;
 
   private readonly validStorageUri = (control: AbstractControl): ValidationErrors | null => {
@@ -347,6 +375,10 @@ export class DatasetForm implements OnInit {
     if (!metadataValuesEqual(metadata, initial.metadata)) {
       payload.metadata = metadata;
     }
+    const metadataTypes = this.buildMetadataTypes();
+    if (!metadataValuesEqual(metadataTypes, initial.metadata_types)) {
+      payload.metadata_types = metadataTypes;
+    }
 
     return payload;
   }
@@ -357,6 +389,7 @@ export class DatasetForm implements OnInit {
     const storageUri =
       dataset.storage_uri !== undefined ? dataset.storage_uri : dataset.storage.s3_uri;
     const metadata = dataset.metadata ?? {};
+    const metadataTypes = dataset.metadata_types ?? {};
     const type = dataset.type ?? dataset.type_id ?? '';
     const status = dataset.status || dataset.status_id || '';
     this.historicalLabels.set({ type, status });
@@ -369,6 +402,7 @@ export class DatasetForm implements OnInit {
       owner: dataset.owner?.id ?? null,
       storage_uri: storageUri,
       metadata,
+      metadata_types: metadataTypes,
     };
 
     this.form.patchValue({
@@ -381,7 +415,8 @@ export class DatasetForm implements OnInit {
     controls.owner.setValue(dataset.owner?.id ?? null);
     this.metadataFields.clear();
     for (const [key, value] of Object.entries(metadata)) {
-      this.metadataFields.push(this.createMetadataField(key, value));
+      const type = Object.hasOwn(metadataTypes, key) ? metadataTypes[key] : undefined;
+      this.metadataFields.push(this.createMetadataField(key, value, type));
     }
 
     this.form.markAsPristine();
@@ -403,6 +438,10 @@ export class DatasetForm implements OnInit {
 
     if (this.metadataFields.length > 0) {
       payload.metadata = this.buildMetadata();
+      const metadataTypes = this.buildMetadataTypes();
+      if (Object.keys(metadataTypes).length > 0) {
+        payload.metadata_types = metadataTypes;
+      }
     }
 
     return payload;
@@ -437,11 +476,14 @@ export class DatasetForm implements OnInit {
     return row.touched || row.dirty ? this.metadataFieldIssue(index) : '';
   }
 
-  private createMetadataField(key = '', value: DatasetMetadataValue = ''): MetadataFieldGroup {
-    const valueType = metadataValueType(value);
+  private createMetadataField(
+    key = '',
+    value: DatasetMetadataValue = '',
+    type?: DatasetTemporalMetadataType,
+  ): MetadataFieldGroup {
     return this.fb.group({
       key: [key],
-      value_type: [valueType],
+      value_type: [type ?? metadataValueType(value)],
       value: [metadataValueInput(value)],
     });
   }
@@ -465,6 +507,14 @@ export class DatasetForm implements OnInit {
     }
     if (valueType === 'boolean') {
       return value === 'true' || value === 'false' ? '' : 'Selecciona verdadero o falso.';
+    }
+    if (valueType === 'date') {
+      return validMetadataDate(value) ? '' : 'Introduce una fecha válida.';
+    }
+    if (valueType === 'datetime') {
+      return validMetadataDateTime(value)
+        ? ''
+        : 'Introduce una fecha y hora ISO 8601 con desfase horario o Z.';
     }
     if (valueType === 'list' || valueType === 'object') {
       try {
@@ -506,12 +556,26 @@ export class DatasetForm implements OnInit {
         case 'null':
           entries.push([row.key, null]);
           break;
+        case 'date':
+        case 'datetime':
+          entries.push([row.key, row.value.trim()]);
+          break;
         default:
           entries.push([row.key, row.value]);
       }
     }
 
     return Object.fromEntries(entries) as DatasetMetadata;
+  }
+
+  private buildMetadataTypes(): DatasetMetadataTypes {
+    const entries: [string, DatasetTemporalMetadataType][] = [];
+    for (const { key, value_type } of this.metadataFields.getRawValue()) {
+      if (isTemporalMetadataType(value_type)) {
+        entries.push([key, value_type]);
+      }
+    }
+    return Object.fromEntries(entries);
   }
 
   private loadOwners(): void {
@@ -546,7 +610,7 @@ export class DatasetForm implements OnInit {
     const collect = (source: Record<string, unknown>, nested: boolean) => {
       for (const [key, messages] of Object.entries(source)) {
         const message = Array.isArray(messages) ? `${messages[0]}` : `${messages}`;
-        if (key === 'metadata') {
+        if (key === 'metadata' || key === 'metadata_types') {
           this.metadataApiError.set(message);
         } else if (key === 'storage' && typeof messages === 'object' && !Array.isArray(messages)) {
           collect(messages as Record<string, unknown>, true);

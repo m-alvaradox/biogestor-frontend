@@ -152,11 +152,32 @@
                   <option value="string">Texto</option>
                   <option value="number">Número</option>
                   <option value="boolean">Booleano</option>
+                  <option value="date">Fecha</option>
+                  <option value="datetime">Fecha y hora</option>
                   <option value="list">Lista JSON</option>
                   <option value="object">Objeto JSON</option>
                   <option value="null">Nulo</option>
                 </select>
                 @switch (row.controls.value_type.value) {
+                  @case ('date') {
+                    <input
+                      type="date"
+                      formControlName="value"
+                      [attr.aria-label]="'Valor del metadato ' + (i + 1)"
+                      [class.invalid]="metadataFieldError(i)"
+                    />
+                  }
+                  @case ('datetime') {
+                    <input
+                      type="text"
+                      formControlName="value"
+                      placeholder="2026-12-11T14:30:00-05:00"
+                      [attr.aria-label]="
+                        'Valor del metadato ' + (i + 1) + ' con desfase horario o Z'
+                      "
+                      [class.invalid]="metadataFieldError(i)"
+                    />
+                  }
                   @case ('boolean') {
                     <select
                       formControlName="value"
