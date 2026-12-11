@@ -20,7 +20,8 @@ describe('ModelList', () => {
     slug: 'aquavoice',
     name: 'AquaVoice',
     type: 'classification',
-    category: 'computational',
+    type_name: 'Computacional',
+    subtype_name: 'Clasificación',
     owner_id: 3,
     created_at: '2026-11-20T15:30:00.000Z',
   };
@@ -67,7 +68,7 @@ describe('ModelList', () => {
   it('should display a catalog name for a model without a legacy type', () => {
     respondUsers();
     respond({
-      items: [{ ...aquaVoice, type: null, type_id: 'neural-id' }],
+      items: [{ ...aquaVoice, type: null, type_id: 'neural-id', type_name: undefined }],
       next_cursor: null,
     });
     expect(rows()[0].textContent).toContain('Neuronal');
@@ -120,6 +121,7 @@ describe('ModelList', () => {
     expect(first.textContent).toContain('aquavoice');
     expect(first.textContent).toContain('Clasificación');
     expect(first.textContent).toContain('Computacional');
+    expect(fixture.nativeElement.textContent).not.toContain('Categoría');
     expect(first.textContent).toContain('Dra. Ana Lima');
     expect(first.textContent).toContain('20/11/2026');
     expect(second.textContent).toContain('Regresión');

@@ -7,7 +7,7 @@ import { ModelStatusBadge } from '../../components/model-status-badge/model-stat
 import { MlModel, ModelCatalogEntry, ModelVersion } from '../../models/ml-model';
 import {
   DATASET_USAGE_LABELS,
-  categoryLabel,
+  subtypeLabel,
   datasetVersionLabel,
   metricsSummary,
   typeLabel,
@@ -49,7 +49,6 @@ export class ModelDetail implements OnInit {
   readonly statusNames = computed(() => new Map(this.statuses().map(({ id, name }) => [id, name])));
 
   readonly typeLabel = typeLabel;
-  readonly categoryLabel = categoryLabel;
   readonly versionLabel = versionLabel;
   readonly metricsSummary = metricsSummary;
   readonly datasetVersionLabel = datasetVersionLabel;
@@ -81,13 +80,13 @@ export class ModelDetail implements OnInit {
             error: () => this.modelTypes.set([]),
           });
         }
-        if (model.subtype_id) {
+        this.subtypeName.set(subtypeLabel(model));
+        if (model.subtype_id && model.subtype_name === undefined) {
           this.modelService.listCatalog('model_subtype').subscribe({
             next: (entries) =>
               this.subtypeName.set(
-                entries.find((entry) => entry.id === model.subtype_id)?.name ?? '—',
+                entries.find((entry) => entry.id === model.subtype_id)?.name ?? subtypeLabel(model),
               ),
-            error: () => this.subtypeName.set('—'),
           });
         }
         this.loadVersions();

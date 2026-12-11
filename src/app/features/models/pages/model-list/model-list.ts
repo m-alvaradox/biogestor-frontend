@@ -4,7 +4,7 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { UserService } from '../../../users/services/user';
 import { MlModel, ModelCatalogEntry } from '../../models/ml-model';
-import { categoryLabel, typeLabel } from '../../models/ml-model-labels';
+import { subtypeLabel, typeLabel } from '../../models/ml-model-labels';
 import { MlModelService, loadErrorMessage } from '../../services/ml-model';
 import { AuthService } from '../../../../core/auth/auth.service';
 
@@ -28,7 +28,7 @@ export class ModelList implements OnInit {
   readonly loadMoreError = signal('');
 
   readonly typeLabel = typeLabel;
-  readonly categoryLabel = categoryLabel;
+  readonly subtypeLabel = subtypeLabel;
 
   readonly canManageModels = this.authService.canManageModels;
 

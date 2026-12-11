@@ -13,7 +13,7 @@ describe('ModelForm', () => {
   let router: Router;
 
   const catalogItems = [
-    { id: 'classification-id', name: 'Clasificación', is_active: true },
+    { id: 'classification-id', name: 'Computacional', is_active: true },
     { id: 'neural-id', name: 'Neuronal', is_active: true },
     { id: 'retired-id', name: 'Tipo histórico', is_active: false },
   ];
@@ -29,7 +29,6 @@ describe('ModelForm', () => {
     name: 'AquaVoice',
     type: 'classification',
     type_id: 'classification-id',
-    category: 'computational',
     description: 'Modelo de clasificación acústica.',
     owner_id: 2,
     created_at: '2026-12-10T00:00:00Z',
@@ -161,7 +160,6 @@ describe('ModelForm', () => {
     component.form.patchValue({
       type_id: 'neural-id',
       subtype_id: 'transformer-id',
-      category: 'computational',
       owner_id: 2,
       description: 'Modelo de clasificación acústica.',
     });
@@ -176,7 +174,6 @@ describe('ModelForm', () => {
       slug: 'aquavoice',
       type_id: 'neural-id',
       subtype_id: 'transformer-id',
-      category: 'computational',
       description: 'Modelo de clasificación acústica.',
       owner_id: 2,
     });
@@ -365,9 +362,6 @@ describe('ModelForm', () => {
 
     http.expectOne(`/api/v1/models/${existingModel.id}/`).flush(existingModel);
 
-    component.form.controls.category.setValue('');
-    component.form.controls.category.markAsDirty();
-
     component.form.controls.description.setValue('');
     component.form.controls.description.markAsDirty();
 
@@ -378,7 +372,7 @@ describe('ModelForm', () => {
 
     const request = http.expectOne(`/api/v1/models/${existingModel.id}/`);
 
-    expect(request.request.body.category).toBeNull();
+    expect(request.request.body).not.toHaveProperty('category');
     expect(request.request.body.description).toBeNull();
     expect(request.request.body.owner_id).toBeNull();
 

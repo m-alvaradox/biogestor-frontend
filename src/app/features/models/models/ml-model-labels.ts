@@ -1,7 +1,6 @@
 import {
   DatasetUsageType,
   MlModel,
-  MlModelCategory,
   MlModelType,
   ModelCatalogEntry,
   ModelVersionStatus,
@@ -13,11 +12,6 @@ export const ML_MODEL_TYPE_LABELS: Record<MlModelType, string> = {
   detection: 'Detección',
   segmentation: 'Segmentación',
   tracking: 'Seguimiento',
-};
-
-export const ML_MODEL_CATEGORY_LABELS: Record<MlModelCategory, string> = {
-  statistical: 'Estadístico',
-  computational: 'Computacional',
 };
 
 export const ML_MODEL_STATUS_LABELS: Record<ModelVersionStatus, string> = {
@@ -34,14 +28,14 @@ export const DATASET_USAGE_LABELS: Record<DatasetUsageType, string> = {
 };
 
 export function typeLabel(model: MlModel, entries: ModelCatalogEntry[]): string {
-  return (
-    entries.find((entry) => entry.id === model.type_id)?.name ??
-    (model.type ? ML_MODEL_TYPE_LABELS[model.type] : '—')
-  );
+  return model.type_name ?? entries.find((entry) => entry.id === model.type_id)?.name ?? '—';
 }
 
-export function categoryLabel(category: MlModelCategory | null | undefined): string {
-  return category ? (ML_MODEL_CATEGORY_LABELS[category] ?? category) : '—';
+export function subtypeLabel(model: MlModel): string {
+  if (model.subtype_name !== undefined) {
+    return model.subtype_name ?? '—';
+  }
+  return model.type ? ML_MODEL_TYPE_LABELS[model.type] : '—';
 }
 
 export function versionLabel(version: {

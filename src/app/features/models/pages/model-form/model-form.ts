@@ -15,17 +15,14 @@ import { DatasetOwner } from '../../../datasets/models/dataset';
 import { UserService } from '../../../users/services/user';
 import {
   MlModel,
-  MlModelCategory,
   MlModelCreatePayload,
   MlModelUpdatePayload,
   ModelCatalogEntry,
 } from '../../models/ml-model';
-import { ML_MODEL_CATEGORY_LABELS } from '../../models/ml-model-labels';
 import { MlModelService } from '../../services/ml-model';
 import { QuickCatalogEntry } from '../../components/quick-catalog-entry/quick-catalog-entry';
 
-type FieldName =
-  'name' | 'slug' | 'type_id' | 'subtype_id' | 'category' | 'description' | 'owner_id';
+type FieldName = 'name' | 'slug' | 'type_id' | 'subtype_id' | 'description' | 'owner_id';
 
 type LoadState = 'idle' | 'loading' | 'ready' | 'not-found' | 'error';
 
@@ -72,7 +69,9 @@ export class ModelForm implements OnInit {
         (entry.is_active || entry.id === this.model()?.subtype_id),
     ),
   );
-  readonly categoryOptions = Object.entries(ML_MODEL_CATEGORY_LABELS);
+  readonly selectedTypeIsActive = computed(() =>
+    this.types().some((entry) => entry.id === this.selectedType() && entry.is_active),
+  );
 
   readonly cancelLink = computed(() => (this.isEdit() ? ['/models', this.id()] : ['/models']));
 
@@ -88,7 +87,6 @@ export class ModelForm implements OnInit {
     ],
     type_id: ['', Validators.required],
     subtype_id: [''],
-    category: ['' as MlModelCategory | ''],
     description: ['', Validators.maxLength(2000)],
     owner_id: [{ value: null as number | null, disabled: true }],
   });
@@ -191,7 +189,6 @@ export class ModelForm implements OnInit {
       slug: model.slug,
       type_id: model.type_id ?? '',
       subtype_id: model.subtype_id ?? '',
-      category: model.category ?? '',
       description: model.description ?? '',
       owner_id: model.owner_id ?? null,
     });
@@ -295,10 +292,6 @@ export class ModelForm implements OnInit {
       payload.subtype_id = value.subtype_id;
     }
 
-    if (value.category) {
-      payload.category = value.category;
-    }
-
     if (value.description.trim()) {
       payload.description = value.description.trim();
     }
@@ -326,10 +319,6 @@ export class ModelForm implements OnInit {
     const subtypeId = value.subtype_id || null;
     if (subtypeId !== (original?.subtype_id ?? null)) {
       payload.subtype_id = subtypeId;
-    }
-
-    if (controls.category.dirty) {
-      payload.category = value.category || null;
     }
 
     if (controls.description.dirty) {

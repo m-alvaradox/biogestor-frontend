@@ -143,27 +143,9 @@
               category="model_subtype"
               label="Crear subtipo"
               [parentId]="selectedType()"
-              [disabled]="saving() || catalogState() !== 'ready' || !selectedType()"
+              [disabled]="saving() || catalogState() !== 'ready' || !selectedTypeIsActive()"
               (created)="selectNewSubtype($event)"
             />
-          </div>
-
-          <div class="field">
-            <label for="category">Categoría</label>
-
-            <select id="category" formControlName="category" [class.invalid]="errorFor('category')">
-              <option value="">Sin categoría</option>
-
-              @for (option of categoryOptions; track option[0]) {
-                <option [value]="option[0]">
-                  {{ option[1] }}
-                </option>
-              }
-            </select>
-
-            @if (errorFor('category'); as message) {
-              <p class="field-error">{{ message }}</p>
-            }
           </div>
         </div>
 

@@ -1,8 +1,6 @@
 export type MlModelType =
   'classification' | 'regression' | 'detection' | 'segmentation' | 'tracking';
 
-export type MlModelCategory = 'statistical' | 'computational';
-
 export type ModelCatalogCategory =
   'dataset_type' | 'dataset_status' | 'model_type' | 'model_subtype' | 'model_status';
 
@@ -25,7 +23,8 @@ export interface MlModel {
   type: MlModelType | null;
   type_id?: string;
   subtype_id?: string | null;
-  category?: MlModelCategory | null;
+  type_name?: string;
+  subtype_name?: string | null;
   description?: string | null;
   owner_id?: number | null;
   created_at: string;
@@ -76,7 +75,6 @@ export interface MlModelCreatePayload {
   name: string;
   type_id: string;
   subtype_id?: string;
-  category?: MlModelCategory;
   description?: string;
   owner_id?: number;
 }
@@ -85,7 +83,6 @@ export interface MlModelUpdatePayload {
   name?: string;
   type_id?: string;
   subtype_id?: string | null;
-  category?: MlModelCategory | null;
   description?: string | null;
   owner_id?: number | null;
 }

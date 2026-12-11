@@ -22,7 +22,7 @@ describe('ModelDetail', () => {
     slug: 'aquavoice',
     name: 'AquaVoice',
     type: 'classification',
-    category: 'computational',
+    type_name: 'Computacional',
     description: 'Clasifica cantos de aves.',
     owner_id: 3,
     created_at: '2026-11-20T15:30:00.000Z',
@@ -111,19 +111,24 @@ describe('ModelDetail', () => {
     fixture.detectChanges();
   }
 
-  it('should display catalog type and subtype independently from the category', () => {
-    respondModel({ ...model, type: null, type_id: 'neural-id', subtype_id: 'transformer-id' });
+  it('should display catalog type and subtype without the category', () => {
+    respondModel({
+      ...model,
+      type: null,
+      type_id: 'neural-id',
+      type_name: 'Neuronal',
+      subtype_id: 'transformer-id',
+      subtype_name: 'Transformer',
+    });
     http.expectOne('/api/v1/catalogs/model_type/?include_inactive=true').flush({
       items: [{ id: 'neural-id', name: 'Neuronal' }],
     });
-    http.expectOne('/api/v1/catalogs/model_subtype/?include_inactive=true').flush({
-      items: [{ id: 'transformer-id', name: 'Transformer' }],
-    });
+    http.expectNone('/api/v1/catalogs/model_subtype/?include_inactive=true');
     respondVersions(versionPage(null, []));
 
     expect(text()).toContain('Neuronal');
     expect(text()).toContain('Transformer');
-    expect(text()).toContain('Computacional');
+    expect(text()).not.toContain('Categoría');
   });
 
   function failVersions(status: number): void {
