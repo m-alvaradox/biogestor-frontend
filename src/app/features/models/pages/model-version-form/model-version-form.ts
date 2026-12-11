@@ -128,7 +128,7 @@ export class ModelVersionForm implements OnInit {
   readonly form = this.fb.group({
     version_label: ['', validVersionLabel],
     artifact_uri: ['', [Validators.required, Validators.maxLength(2048), validArtifactUri]],
-    checksum: ['', [Validators.required, Validators.pattern(/^[a-f0-9]{64}$/)]],
+    checksum: ['', Validators.pattern(/^[a-f0-9]{64}$/)],
     dataset_usages: this.fb.array<UsageGroup>([], { validators: [validDatasetUsages] }),
   });
 
@@ -412,12 +412,15 @@ export class ModelVersionForm implements OnInit {
     const payload: ModelVersionCreatePayload = {
       version_label: value.version_label.trim(),
       artifact_uri: value.artifact_uri,
-      checksum: value.checksum,
       dataset_usages: value.dataset_usages.map((usage) => ({
         dataset_version_id: usage.dataset_version_id,
         usage_type: usage.usage_type,
       })),
     };
+
+    if (value.checksum) {
+      payload.checksum = value.checksum;
+    }
 
     this.saving.set(true);
     this.form.disable({ emitEvent: false });
@@ -448,7 +451,7 @@ export class ModelVersionForm implements OnInit {
       return;
     }
 
-    if (response.status === 422) {
+    if (response.status === 400 || response.status === 422) {
       const errors: Record<string, string> = {};
 
       for (const error of problem?.errors ?? []) {

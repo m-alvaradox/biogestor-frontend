@@ -86,7 +86,7 @@ export interface DatasetVersion {
   version_number: number;
   version_label?: string | null;
   storage_uri: string;
-  checksum: string;
+  checksum: string | null;
   metadata: Record<string, unknown>;
   created_by_id: number;
   created_at: string;

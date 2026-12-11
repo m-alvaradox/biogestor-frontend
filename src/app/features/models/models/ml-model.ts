@@ -38,7 +38,7 @@ export interface ModelVersion {
   metrics: Record<string, number>;
   parameters: Record<string, unknown>;
   artifact_uri: string;
-  checksum: string;
+  checksum: string | null;
   dataset_usages: DatasetUsage[];
   created_by_id: number;
   created_at: string;
@@ -69,6 +69,6 @@ export interface MlModelUpdatePayload {
 export interface ModelVersionCreatePayload {
   version_label: string;
   artifact_uri: string;
-  checksum: string;
+  checksum?: string;
   dataset_usages: DatasetUsage[];
 }

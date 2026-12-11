@@ -242,6 +242,27 @@ describe('ModelVersionForm', () => {
     expect(component.errorFor('checksum')).toContain('64 caracteres');
   });
 
+  it('should omit an empty checksum from the request', () => {
+    loadInitialData();
+    fillRequired();
+
+    component.form.controls.checksum.setValue('');
+    component.save();
+
+    const request = expectVersionRequest();
+    expect(request.request.body).not.toHaveProperty('checksum');
+    request.flush({ id: 'new-version-uuid' });
+  });
+
+  it('should send a valid checksum when provided', () => {
+    loadInitialData();
+    fillRequired();
+
+    component.save();
+
+    expect(expectVersionRequest().request.body.checksum).toBe('a'.repeat(64));
+  });
+
   it('should require at least one training dataset', () => {
     loadInitialData();
     fillRequired();
@@ -349,6 +370,23 @@ describe('ModelVersionForm', () => {
     );
 
     expect(component.usageError(0, 'dataset_version_id')).toBe('La versión indicada no existe.');
+  });
+
+  it('should display checksum API errors beside the field', () => {
+    loadInitialData();
+    fillRequired();
+
+    component.save();
+
+    expectVersionRequest().flush(
+      {
+        detail: 'Error de validación.',
+        errors: [{ field: '/checksum', message: 'Checksum inválido.' }],
+      },
+      { status: 400, statusText: 'Bad Request' },
+    );
+
+    expect(component.errorFor('checksum')).toBe('Checksum inválido.');
   });
 
   it('should handle permission errors', () => {

@@ -99,7 +99,7 @@
         </div>
 
         <div class="field">
-          <label for="checksum"> Checksum SHA-256 <span class="required">*</span> </label>
+          <label for="checksum">Checksum SHA-256</label>
 
           <input
             id="checksum"
@@ -110,7 +110,9 @@
             [class.invalid]="errorFor('checksum')"
           />
 
-          <p class="field-hint">Huella SHA-256 del artefacto proporcionada por el publicador.</p>
+          <p class="field-hint">
+            Opcional. Huella SHA-256 del artefacto proporcionada por el publicador.
+          </p>
 
           @if (errorFor('checksum'); as message) {
             <p class="field-error">{{ message }}</p>

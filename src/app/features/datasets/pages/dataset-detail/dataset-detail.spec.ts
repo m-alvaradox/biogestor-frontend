@@ -544,6 +544,23 @@ describe('DatasetDetailPage', () => {
       expect(rows('Historial de versiones')[0][2]).toBe('—');
     });
 
+    it('should show a dash when a version has no checksum', () => {
+      load();
+      versionsRequest().flush({
+        ...versionsPage,
+        items: [{ ...versionsPage.items[0], checksum: null }],
+      });
+      linkedRequest().flush(empty);
+      usersRequest().flush([]);
+      fixture.detectChanges();
+
+      expect(rows('Historial de versiones')[0][4]).toBe('—');
+      expect(rows('Historial de versiones')[0][0]).toBe('revision-diciembre');
+      expect(rows('Historial de versiones')[0][3]).toContain(
+        's3://biogestor-seed/datasets/5/v2/manifest.json',
+      );
+    });
+
     it('should explain when the dataset has no versions or linked models', () => {
       load();
       versionsRequest().flush(empty);

@@ -215,6 +215,18 @@ describe('ModelDetail', () => {
     expect(text()).toContain('v4');
   });
 
+  it('should render a version without checksum and keep its label and artifact', () => {
+    respondModel();
+    const page = versionPage(null, [5]);
+    page.items[0].checksum = null;
+    respondVersions(page);
+
+    const row = fixture.nativeElement.querySelector('tbody tr');
+    expect(row.querySelector('.version-chip').textContent.trim()).toBe('2.5.0');
+    expect(row.textContent).toContain('s3://biogestor-artefactos/models/aquavoice/v5/model.bin');
+    expect(row.querySelector('app-external-reference button').textContent.trim()).toBe('Copiar');
+  });
+
   it('should filter the versions by status and keep the filter when loading more', () => {
     respondModel();
     respondVersions(versionPage(null, [3, 2]));

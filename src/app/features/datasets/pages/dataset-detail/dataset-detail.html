@@ -123,7 +123,11 @@
                     <app-external-reference [reference]="version.storage_uri" />
                   </td>
                   <td>
-                    <code [title]="version.checksum">{{ shortChecksum(version.checksum) }}</code>
+                    @if (version.checksum) {
+                      <code [title]="version.checksum">{{ shortChecksum(version.checksum) }}</code>
+                    } @else {
+                      —
+                    }
                   </td>
                 </tr>
               }

@@ -40,7 +40,10 @@ export function usageText(usages: LinkedDatasetUsage[]): string {
     .join(' · ');
 }
 
-export function shortChecksum(checksum: string): string {
+export function shortChecksum(checksum: string | null): string {
+  if (!checksum) {
+    return '—';
+  }
   return checksum.length > 12 ? `${checksum.slice(0, 12)}…` : checksum;
 }
 
