@@ -345,14 +345,14 @@ export class DatasetForm implements OnInit {
 
   private metadataFieldIssue(index: number): string {
     const rows = this.metadataFields.getRawValue();
-    const key = rows[index]?.key.trim() ?? '';
+    const key = rows[index]?.key ?? '';
     const value = rows[index]?.value.trim() ?? '';
     const valueType = rows[index]?.value_type;
 
-    if (key === '') {
+    if (key.trim() === '') {
       return 'Indica el nombre del campo.';
     }
-    if (rows.findIndex((item) => item.key.trim() === key) !== index) {
+    if (rows.findIndex((item) => item.key === key) !== index) {
       return 'Este nombre ya está en la lista.';
     }
 
@@ -386,30 +386,29 @@ export class DatasetForm implements OnInit {
   }
 
   private buildMetadata(): DatasetMetadata {
-    const metadata: DatasetMetadata = {};
+    const entries: [string, DatasetMetadataValue][] = [];
 
     for (const row of this.metadataFields.getRawValue()) {
-      const key = row.key.trim();
       switch (row.value_type) {
         case 'number':
-          metadata[key] = Number(row.value);
+          entries.push([row.key, Number(row.value)]);
           break;
         case 'boolean':
-          metadata[key] = row.value === 'true';
+          entries.push([row.key, row.value === 'true']);
           break;
         case 'list':
         case 'object':
-          metadata[key] = JSON.parse(row.value) as DatasetMetadataValue;
+          entries.push([row.key, JSON.parse(row.value) as DatasetMetadataValue]);
           break;
         case 'null':
-          metadata[key] = null;
+          entries.push([row.key, null]);
           break;
         default:
-          metadata[key] = row.value;
+          entries.push([row.key, row.value]);
       }
     }
 
-    return metadata;
+    return Object.fromEntries(entries) as DatasetMetadata;
   }
 
   private loadOwners(): void {

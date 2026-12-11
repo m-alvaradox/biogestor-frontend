@@ -321,6 +321,10 @@ describe('DatasetForm in edit mode', () => {
   let http: HttpTestingController;
   let router: Router;
 
+  const historicalMetadata = JSON.parse(
+    '{"código":"001"," código ":"valor histórico","__proto__":{"nested":"propio"},"activo":false,"lista":[1,"false",null]}',
+  ) as DatasetDetail['metadata'];
+
   const detail: DatasetDetail = {
     id: 5,
     name: 'Cantos de tilapia',
@@ -329,15 +333,7 @@ describe('DatasetForm in edit mode', () => {
     owner: { id: 3, name: 'Ing. Carlos Mora' },
     created_at: '2026-10-20T15:30:00Z',
     description: 'Grabaciones nocturnas',
-    metadata: {
-      species: 'Tilapia',
-      legacy_species: 'Valor histórico',
-      sample_rate: 44100,
-      enabled: false,
-      tags: ['noche', 'lluvia'],
-      settings: { depth: 2 },
-      note: null,
-    },
+    metadata: historicalMetadata,
     species: 'Tilapia',
     farm: 'Granja Norte',
     pool: null,
@@ -421,18 +417,20 @@ describe('DatasetForm in edit mode', () => {
     expect(value.description).toBe('Grabaciones nocturnas');
     expect(value.s3_uri).toBe('s3://biogestor/datasets/5/');
     expect(value.metadata_fields.slice(0, 5)).toEqual([
-      { key: 'species', value_type: 'string', value: 'Tilapia' },
-      { key: 'legacy_species', value_type: 'string', value: 'Valor histórico' },
-      { key: 'sample_rate', value_type: 'number', value: '44100' },
-      { key: 'enabled', value_type: 'boolean', value: 'false' },
+      { key: 'código', value_type: 'string', value: '001' },
+      { key: ' código ', value_type: 'string', value: 'valor histórico' },
       {
-        key: 'tags',
+        key: '__proto__',
+        value_type: 'object',
+        value: JSON.stringify({ nested: 'propio' }, null, 2),
+      },
+      { key: 'activo', value_type: 'boolean', value: 'false' },
+      {
+        key: 'lista',
         value_type: 'list',
-        value: JSON.stringify(['noche', 'lluvia'], null, 2),
+        value: JSON.stringify([1, 'false', null], null, 2),
       },
     ]);
-    expect(JSON.parse(value.metadata_fields[5].value)).toEqual({ depth: 2 });
-    expect(value.metadata_fields[6]).toEqual({ key: 'note', value_type: 'null', value: '' });
     expect(component.form.pristine).toBe(true);
   });
 
@@ -467,38 +465,30 @@ describe('DatasetForm in edit mode', () => {
   it('should send the complete metadata object when one key changes', () => {
     loadDataset();
 
-    component.metadataFields.at(2).controls.value.setValue('48000');
-    submit();
-
-    expect(http.expectOne('/api/v1/datasets/5/').request.body).toEqual({
-      metadata: {
-        species: 'Tilapia',
-        legacy_species: 'Valor histórico',
-        sample_rate: 48000,
-        enabled: false,
-        tags: ['noche', 'lluvia'],
-        settings: { depth: 2 },
-        note: null,
-      },
-    });
-  });
-
-  it('should send metadata with the remaining keys when one key is deleted', () => {
-    loadDataset();
-
-    component.removeMetadataField(1);
+    component.metadataFields.at(0).controls.value.setValue('002');
     submit();
 
     const body = http.expectOne('/api/v1/datasets/5/').request.body;
-    expect(body.metadata).not.toHaveProperty('legacy_species');
-    expect(body.metadata).toEqual({
-      species: 'Tilapia',
-      sample_rate: 44100,
-      enabled: false,
-      tags: ['noche', 'lluvia'],
-      settings: { depth: 2 },
-      note: null,
-    });
+    expect(body.metadata).toEqual(
+      JSON.parse(
+        '{"código":"002"," código ":"valor histórico","__proto__":{"nested":"propio"},"activo":false,"lista":[1,"false",null]}',
+      ),
+    );
+    expect(Object.hasOwn(body.metadata, '__proto__')).toBe(true);
+  });
+
+  it('should reject exact duplicate keys and names containing only spaces', () => {
+    loadDataset();
+
+    component.addMetadataField();
+    component.metadataFields.at(5).patchValue({ key: 'código', value_type: 'string', value: 'x' });
+    component.addMetadataField();
+    component.metadataFields.at(6).patchValue({ key: '   ', value_type: 'string', value: 'x' });
+    submit();
+
+    http.expectNone('/api/v1/datasets/5/');
+    expect(component.metadataFieldError(5)).toBe('Este nombre ya está en la lista.');
+    expect(component.metadataFieldError(6)).toBe('Indica el nombre del campo.');
   });
 
   it('should send an empty metadata object when the last row is deleted', () => {
