@@ -35,7 +35,7 @@ export function usageText(usages: LinkedDatasetUsage[]): string {
   return usages
     .map(
       (usage) =>
-        `${DATASET_USAGE_LABELS[usage.usage_type] ?? usage.usage_type} (v${usage.dataset_version_number})`,
+        `${DATASET_USAGE_LABELS[usage.usage_type] ?? usage.usage_type} (${usage.dataset_version_label || `v${usage.dataset_version_number}`})`,
     )
     .join(' · ');
 }

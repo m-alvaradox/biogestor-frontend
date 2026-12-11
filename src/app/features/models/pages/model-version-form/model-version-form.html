@@ -52,22 +52,19 @@
         <h2>Información de la versión</h2>
 
         <div class="field">
-          <label for="version_number"> Número de versión <span class="required">*</span> </label>
+          <label for="version_label">Etiqueta de versión <span class="required">*</span></label>
 
           <input
-            id="version_number"
-            type="number"
-            min="1"
-            max="2147483647"
-            step="1"
-            formControlName="version_number"
-            placeholder="Ej.: 1"
-            [class.invalid]="errorFor('version_number')"
+            id="version_label"
+            type="text"
+            formControlName="version_label"
+            placeholder="Ej.: v2.0.1 o revision-diciembre"
+            [class.invalid]="errorFor('version_label')"
           />
 
-          <p class="field-hint">Número entero positivo y único dentro del modelo.</p>
+          <p class="field-hint">Etiqueta textual única dentro del modelo.</p>
 
-          @if (errorFor('version_number'); as message) {
+          @if (errorFor('version_label'); as message) {
             <p class="field-error">{{ message }}</p>
           }
         </div>
@@ -202,7 +199,9 @@
                     <option value="">Selecciona una versión...</option>
 
                     @for (version of usageState(usage)?.versions ?? []; track version.id) {
-                      <option [value]="version.id">Versión {{ version.version_number }}</option>
+                      <option [value]="version.id">
+                        {{ versionLabel(version) }}
+                      </option>
                     }
                   </select>
 

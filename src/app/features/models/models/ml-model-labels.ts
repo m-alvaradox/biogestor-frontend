@@ -50,7 +50,7 @@ export function versionLabel(version: {
   version_number: number;
   version_label?: string | null;
 }): string {
-  return `v${version.version_label || version.version_number}`;
+  return version.version_label || `v${version.version_number}`;
 }
 
 const METRIC_LABELS: Record<string, string> = {

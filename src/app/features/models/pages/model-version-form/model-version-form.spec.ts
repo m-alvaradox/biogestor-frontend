@@ -35,6 +35,7 @@ describe('ModelVersionForm', () => {
     id: datasetVersionId,
     dataset_id: 42,
     version_number: 1,
+    version_label: 'dataset-v1',
     storage_uri: 's3://biogestor-seed/datasets/42/v1/manifest.json',
     checksum: 'b'.repeat(64),
     metadata: {},
@@ -103,7 +104,7 @@ describe('ModelVersionForm', () => {
 
   function fillRequired(): void {
     component.form.patchValue({
-      version_number: 1,
+      version_label: 'revision-diciembre',
       artifact_uri: artifactUri,
       checksum: 'a'.repeat(64),
     });
@@ -146,6 +147,11 @@ describe('ModelVersionForm', () => {
     const usage = component.usages.at(0);
 
     expect(component.usageState(usage)?.versions).toEqual([datasetVersion]);
+    const options = Array.from(
+      fixture.nativeElement.querySelectorAll(`#version-0 option`),
+    ) as HTMLOptionElement[];
+    expect(options[1].textContent?.trim()).toBe('dataset-v1');
+    expect(options[1].value).toBe(datasetVersionId);
   });
 
   it('should reject an empty form', () => {
@@ -154,18 +160,26 @@ describe('ModelVersionForm', () => {
     component.save();
 
     expect(component.form.invalid).toBe(true);
-    expect(component.errorFor('version_number')).toBe('Este campo es obligatorio.');
+    expect(component.errorFor('version_label')).toBe('Este campo es obligatorio.');
 
     http.expectNone(`/api/v1/models/${modelId}/versions/`);
   });
 
-  it('should reject an invalid version number', () => {
+  it('should reject an empty or overlong version label', () => {
     loadInitialData();
 
-    component.form.controls.version_number.setValue(1.5);
+    component.form.controls.version_label.setValue('   ');
     component.save();
 
-    expect(component.errorFor('version_number')).toContain('Introduce un entero');
+    expect(component.errorFor('version_label')).toBe('Este campo es obligatorio.');
+
+    component.form.controls.version_label.setValue('a'.repeat(101));
+    component.save();
+
+    expect(component.errorFor('version_label')).toContain('máximo 100');
+
+    component.form.controls.version_label.setValue(`  ${'a'.repeat(100)}  `);
+    expect(component.form.controls.version_label.valid).toBe(true);
   });
 
   it('should accept an HTTPS artifact reference', () => {
@@ -184,7 +198,7 @@ describe('ModelVersionForm', () => {
     loadInitialData();
     fillRequired();
 
-    component.form.controls.version_number.setValue(2);
+    component.form.controls.version_label.setValue('revision-2');
     component.form.controls.artifact_uri.setValue('s3://biogestor-seed/models/aquavoice/model.bin');
 
     component.save();
@@ -268,7 +282,7 @@ describe('ModelVersionForm', () => {
     expect(request.request.method).toBe('POST');
 
     expect(request.request.body).toEqual({
-      version_number: 1,
+      version_label: 'revision-diciembre',
       artifact_uri: artifactUri,
       checksum: 'a'.repeat(64),
       dataset_usages: [
@@ -305,13 +319,14 @@ describe('ModelVersionForm', () => {
     component.save();
 
     expectVersionRequest().flush(
-      { detail: 'Número duplicado.' },
+      { detail: 'La etiqueta de versión ya está registrada en este modelo.' },
       { status: 409, statusText: 'Conflict' },
     );
 
-    expect(component.errorFor('version_number')).toContain('ya existe');
+    expect(component.errorFor('version_label')).toContain('ya está registrada');
 
     expect(component.saving()).toBe(false);
+    expect(component.form.controls.version_label.value).toBe('revision-diciembre');
   });
 
   it('should display nested validation errors', () => {

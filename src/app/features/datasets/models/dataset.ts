@@ -84,6 +84,7 @@ export interface DatasetVersion {
   id: string;
   dataset_id: number;
   version_number: number;
+  version_label?: string | null;
   storage_uri: string;
   checksum: string;
   metadata: Record<string, unknown>;
@@ -104,6 +105,7 @@ export interface LinkedModel {
 export interface LinkedDatasetUsage {
   dataset_version_id: string;
   dataset_version_number: number;
+  dataset_version_label?: string | null;
   usage_type: DatasetUsageType;
 }
 

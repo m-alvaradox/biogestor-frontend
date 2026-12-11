@@ -168,7 +168,10 @@ describe('ModelDetail', () => {
     respondVersions(versionPage('next-page', [3, 2]));
 
     expect(fixture.nativeElement.querySelectorAll('tbody tr').length).toBe(2);
-    expect(text()).toContain('v2.3.0');
+    expect(text()).toContain('2.3.0');
+    expect(fixture.nativeElement.querySelector('tbody tr .version-chip').textContent?.trim()).toBe(
+      '2.3.0',
+    );
     expect(text()).toContain('ResNet-50');
     expect(text()).toContain('Aprobado');
     expect(text()).toContain('Acc 94.3% · F1 93.3%');
@@ -201,6 +204,15 @@ describe('ModelDetail', () => {
     expect(link.href).toBe('https://huggingface.co/example/model');
     expect(link.target).toBe('_blank');
     expect(link.rel).toBe('noopener noreferrer');
+  });
+
+  it('should fall back to the numeric label for an older response', () => {
+    respondModel();
+    const page = versionPage(null, [4]);
+    page.items[0].version_label = undefined;
+    respondVersions(page);
+
+    expect(text()).toContain('v4');
   });
 
   it('should filter the versions by status and keep the filter when loading more', () => {

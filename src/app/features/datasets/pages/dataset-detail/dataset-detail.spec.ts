@@ -416,6 +416,7 @@ describe('DatasetDetailPage', () => {
           id: 'snapshot-2',
           dataset_id: 5,
           version_number: 2,
+          version_label: 'revision-diciembre',
           storage_uri: 's3://biogestor-seed/datasets/5/v2/manifest.json',
           checksum: 'abcdef0123456789'.repeat(4),
           metadata: {},
@@ -437,7 +438,12 @@ describe('DatasetDetailPage', () => {
           model: { id: 'model-1', name: 'AquaVoice' },
           dataset_usages: [
             { dataset_version_id: 'snapshot-1', dataset_version_number: 1, usage_type: 'training' },
-            { dataset_version_id: 'snapshot-2', dataset_version_number: 2, usage_type: 'test' },
+            {
+              dataset_version_id: 'snapshot-2',
+              dataset_version_number: 2,
+              dataset_version_label: 'dataset-v2',
+              usage_type: 'test',
+            },
           ],
         },
       ],
@@ -500,7 +506,7 @@ describe('DatasetDetailPage', () => {
 
       expect(rows('Historial de versiones')).toEqual([
         [
-          'v2',
+          'revision-diciembre',
           '09/12/2026 ' + new Date('2026-12-09T14:05:00Z').toTimeString().slice(0, 5),
           'Dra. Ana Lima',
           's3://biogestor-seed/datasets/5/v2/manifest.json Copiar',
@@ -572,12 +578,22 @@ describe('DatasetDetailPage', () => {
 
       button('Historial de versiones', 'Cargar más').click();
       versionsRequest('cursor-2').flush({
-        items: [{ ...versionsPage.items[0], id: 'snapshot-1', version_number: 1 }],
+        items: [
+          {
+            ...versionsPage.items[0],
+            id: 'snapshot-1',
+            version_number: 1,
+            version_label: undefined,
+          },
+        ],
         next_cursor: null,
       });
       fixture.detectChanges();
 
-      expect(rows('Historial de versiones').map((row) => row[0])).toEqual(['v2', 'v1']);
+      expect(rows('Historial de versiones').map((row) => row[0])).toEqual([
+        'revision-diciembre',
+        'v1',
+      ]);
       expect(button('Historial de versiones', 'Cargar más')).toBeUndefined();
     });
 
@@ -607,7 +623,13 @@ describe('DatasetDetailPage', () => {
       fixture.detectChanges();
 
       expect(rows('Modelos vinculados')).toEqual([
-        ['AquaVoice', 'v1.0.0', 'Aprobado', 'Entrenamiento (v1) · Prueba (v2)', '10/12/2026'],
+        [
+          'AquaVoice',
+          '1.0.0',
+          'Aprobado',
+          'Entrenamiento (v1) · Prueba (dataset-v2)',
+          '10/12/2026',
+        ],
       ]);
     });
 

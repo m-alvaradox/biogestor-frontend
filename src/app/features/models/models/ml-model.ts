@@ -67,7 +67,7 @@ export interface MlModelUpdatePayload {
 }
 
 export interface ModelVersionCreatePayload {
-  version_number: number;
+  version_label: string;
   artifact_uri: string;
   checksum: string;
   dataset_usages: DatasetUsage[];

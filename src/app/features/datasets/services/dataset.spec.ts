@@ -160,6 +160,7 @@ describe('DatasetService', () => {
           id: 'dataset-version-uuid',
           dataset_id: datasetId,
           version_number: 1,
+          version_label: 'revision-diciembre',
           storage_uri: 's3://biogestor-seed/datasets/42/v1/manifest.json',
           checksum: 'a'.repeat(64),
           metadata: {},
@@ -220,7 +221,12 @@ describe('DatasetService', () => {
           created_at: '2026-12-10T15:00:00Z',
           model: { id: 'model-1', name: 'AquaVoice' },
           dataset_usages: [
-            { dataset_version_id: 'snapshot-1', dataset_version_number: 1, usage_type: 'training' },
+            {
+              dataset_version_id: 'snapshot-1',
+              dataset_version_number: 1,
+              dataset_version_label: 'dataset-v1',
+              usage_type: 'training',
+            },
           ],
         },
       ],

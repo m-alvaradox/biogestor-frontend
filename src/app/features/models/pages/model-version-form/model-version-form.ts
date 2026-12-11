@@ -16,10 +16,10 @@ import { Dataset, DatasetVersion } from '../../../datasets/models/dataset';
 import { DatasetService } from '../../../datasets/services/dataset';
 
 import { DatasetUsageType, MlModel, ModelVersionCreatePayload } from '../../models/ml-model';
-import { DATASET_USAGE_LABELS } from '../../models/ml-model-labels';
+import { DATASET_USAGE_LABELS, versionLabel } from '../../models/ml-model-labels';
 import { MlModelService } from '../../services/ml-model';
 
-type VersionField = 'version_number' | 'artifact_uri' | 'checksum';
+type VersionField = 'version_label' | 'artifact_uri' | 'checksum';
 
 type UsageGroup = FormGroup<{
   dataset_id: FormControl<number | null>;
@@ -44,18 +44,6 @@ interface ApiProblem {
   }[];
 }
 
-function positiveInteger(control: AbstractControl): ValidationErrors | null {
-  const value = control.value;
-
-  if (value === null || value === '') {
-    return null;
-  }
-
-  return Number.isInteger(value) && value >= 1 && value <= 2_147_483_647
-    ? null
-    : { positiveInteger: true };
-}
-
 function validArtifactUri(control: AbstractControl): ValidationErrors | null {
   const value = control.value as string;
 
@@ -64,6 +52,19 @@ function validArtifactUri(control: AbstractControl): ValidationErrors | null {
   }
 
   return classifyExternalReference(value) === 'invalid' ? { invalidArtifactUri: true } : null;
+}
+
+function validVersionLabel(control: AbstractControl): ValidationErrors | null {
+  const value = control.value as string;
+  const trimmed = value.trim();
+
+  if (!trimmed) {
+    return { required: true };
+  }
+  if (trimmed.length > 100) {
+    return { maxlength: { requiredLength: 100, actualLength: trimmed.length } };
+  }
+  return null;
 }
 
 function validDatasetUsages(control: AbstractControl): ValidationErrors | null {
@@ -120,11 +121,12 @@ export class ModelVersionForm implements OnInit {
   readonly usageStates = signal<Map<UsageGroup, UsageState>>(new Map());
 
   readonly usageOptions = Object.entries(DATASET_USAGE_LABELS);
+  readonly versionLabel = versionLabel;
 
   readonly cancelLink = computed(() => ['/models', this.id()]);
 
   readonly form = this.fb.group({
-    version_number: [null as number | null, [Validators.required, positiveInteger]],
+    version_label: ['', validVersionLabel],
     artifact_uri: ['', [Validators.required, Validators.maxLength(2048), validArtifactUri]],
     checksum: ['', [Validators.required, Validators.pattern(/^[a-f0-9]{64}$/)]],
     dataset_usages: this.fb.array<UsageGroup>([], { validators: [validDatasetUsages] }),
@@ -335,12 +337,10 @@ export class ModelVersionForm implements OnInit {
       return 'Este campo es obligatorio.';
     }
 
-    if (control.hasError('positiveInteger')) {
-      return 'Introduce un entero entre 1 y 2147483647.';
-    }
-
     if (control.hasError('maxlength')) {
-      return 'La referencia supera la longitud permitida.';
+      return field === 'version_label'
+        ? 'La etiqueta puede tener como máximo 100 caracteres.'
+        : 'La referencia supera la longitud permitida.';
     }
 
     if (control.hasError('invalidArtifactUri')) {
@@ -410,7 +410,7 @@ export class ModelVersionForm implements OnInit {
     const value = this.form.getRawValue();
 
     const payload: ModelVersionCreatePayload = {
-      version_number: value.version_number!,
+      version_label: value.version_label.trim(),
       artifact_uri: value.artifact_uri,
       checksum: value.checksum,
       dataset_usages: value.dataset_usages.map((usage) => ({
@@ -441,10 +441,10 @@ export class ModelVersionForm implements OnInit {
 
     if (response.status === 409) {
       this.serverErrors.set({
-        '/version_number': 'El número de versión ya existe para este modelo.',
+        '/version_label': problem?.detail || 'La etiqueta de versión ya existe para este modelo.',
       });
 
-      this.submitError.set('El número de versión debe ser único.');
+      this.submitError.set('La etiqueta de versión debe ser única.');
       return;
     }
 
