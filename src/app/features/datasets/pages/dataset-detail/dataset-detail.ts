@@ -3,7 +3,6 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../../../core/auth/auth.service';
-import { FileSizePipe } from '../../../../shared/pipes/file-size/file-size';
 import { ConfirmDialog } from '../../../../shared/ui/confirm-dialog/confirm-dialog';
 import { ExternalReference } from '../../../../shared/ui/external-reference/external-reference';
 import { ModelStatusBadge } from '../../../models/components/model-status-badge/model-status-badge';
@@ -61,7 +60,6 @@ export function shortChecksum(checksum: string | null): string {
   imports: [
     DatePipe,
     RouterLink,
-    FileSizePipe,
     ConfirmDialog,
     ExternalReference,
     DatasetStatusBadge,

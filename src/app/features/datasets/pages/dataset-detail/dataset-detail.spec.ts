@@ -124,12 +124,7 @@ describe('DatasetDetailPage', () => {
     expect(JSON.parse(metadataFields[4][1])).toEqual(['noche', 'lluvia']);
     expect(JSON.parse(metadataFields[5][1])).toEqual({ depth: 2 });
     expect(metadataFields[6]).toEqual(['note', 'null']);
-    expect(fields(1)).toEqual([
-      ['Ubicación / referencia', 's3://biogestor/datasets/5/ Copiar'],
-      ['Formato', '.WAV'],
-      ['Tamaño', '2.4 GB'],
-      ['Archivos', '12'],
-    ]);
+    expect(fields(1)).toEqual([['Ubicación / referencia', 's3://biogestor/datasets/5/ Copiar']]);
     const reference = fixture.nativeElement.querySelector('[aria-labelledby="storage-title"] dd');
     expect(reference.querySelector('code').textContent.trim()).toBe('s3://biogestor/datasets/5/');
     expect(reference.querySelector('a')).toBeNull();
@@ -203,7 +198,7 @@ describe('DatasetDetailPage', () => {
     expect(
       fixture.nativeElement.querySelector('[aria-labelledby="metadata-title"]').textContent,
     ).toContain('No hay metadatos personalizados.');
-    expect(fields(1).map(([, value]) => value)).toEqual(['—', '—', '—', '—']);
+    expect(fields(1)).toEqual([['Ubicación / referencia', '—']]);
   });
 
   it('should show a dash for empty text values', () => {
@@ -220,7 +215,7 @@ describe('DatasetDetailPage', () => {
     fixture.detectChanges();
 
     expect(fields(0).map(([, value]) => value)).toEqual([]);
-    expect(fields(1).map(([, value]) => value)).toEqual(['—', '—', '—', '0']);
+    expect(fields(1)).toEqual([['Ubicación / referencia', '—']]);
   });
 
   it('should show "Sin estado" when the dataset has no status', () => {
