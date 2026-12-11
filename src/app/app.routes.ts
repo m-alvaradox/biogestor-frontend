@@ -91,24 +91,8 @@ export const routes: Routes = [
           import('./features/models/pages/model-detail/model-detail').then((m) => m.ModelDetail),
       },
       {
-        path: 'model-versions',
-        data: { title: 'Versiones de modelos' },
-        loadComponent: () =>
-          import('./shared/pages/module-placeholder/module-placeholder').then(
-            (m) => m.ModulePlaceholder,
-          ),
-      },
-      {
         path: 'experiments',
         data: { title: 'Experimentos' },
-        loadComponent: () =>
-          import('./shared/pages/module-placeholder/module-placeholder').then(
-            (m) => m.ModulePlaceholder,
-          ),
-      },
-      {
-        path: 'observations',
-        data: { title: 'Observaciones' },
         loadComponent: () =>
           import('./shared/pages/module-placeholder/module-placeholder').then(
             (m) => m.ModulePlaceholder,

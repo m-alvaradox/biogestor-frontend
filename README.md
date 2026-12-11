@@ -41,21 +41,22 @@ El archivo `proxy.conf.json` redirige las solicitudes `/api/**` al backend en `h
 
 ## Rutas disponibles
 
-| Ruta                                                                      | Pantalla                                                          |
-| ------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| `/login`                                                                  | Inicio de sesión                                                  |
-| `/dashboard`                                                              | Panel principal                                                   |
-| `/datasets`                                                               | Catálogo de datasets                                              |
-| `/datasets/new`                                                           | Registro de un dataset                                            |
-| `/datasets/:id`                                                           | Detalle de un dataset                                             |
-| `/datasets/:id/edit`                                                      | Edición de un dataset                                             |
-| `/models`                                                                 | Catálogo de modelos                                               |
-| `/models/new`                                                             | Registro de un modelo                                             |
-| `/models/:id`                                                             | Detalle de un modelo                                              |
-| `/models/:id/edit`                                                        | Edición de un modelo                                              |
-| `/models/:id/versions/new`                                                | Registro de una versión de modelo                                 |
-| `/integrations`                                                           | Prueba de integración del Sprint 0 (`/integration` redirige aquí) |
-| `/model-versions`, `/experiments`, `/observations`, `/users`, `/settings` | Módulos provisionales                                             |
+| Ruta                                  | Pantalla                                                          |
+| ------------------------------------- | ----------------------------------------------------------------- |
+| `/login`                              | Inicio de sesión                                                  |
+| `/dashboard`                          | Panel principal                                                   |
+| `/datasets`                           | Catálogo de datasets                                              |
+| `/datasets/new`                       | Registro de un dataset                                            |
+| `/datasets/:id`                       | Detalle de un dataset                                             |
+| `/datasets/:id/edit`                  | Edición de un dataset                                             |
+| `/datasets/:id/versions/new`          | Registro de una versión de dataset                                |
+| `/models`                             | Catálogo de modelos                                               |
+| `/models/new`                         | Registro de un modelo                                             |
+| `/models/:id`                         | Detalle de un modelo                                              |
+| `/models/:id/edit`                    | Edición de un modelo                                              |
+| `/models/:id/versions/new`            | Registro de una versión de modelo                                 |
+| `/integrations`                       | Prueba de integración del Sprint 0 (`/integration` redirige aquí) |
+| `/experiments`, `/users`, `/settings` | Módulos provisionales                                             |
 
 La ruta `/` redirige a `/dashboard`. Las rutas desconocidas también redirigen al dashboard.
 

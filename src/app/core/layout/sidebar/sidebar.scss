@@ -128,17 +128,7 @@
   mask-size: contain;
 }
 
-$sidebar-icons: (
-  'layout-dashboard',
-  'database',
-  'brain',
-  'git-branch',
-  'activity',
-  'message-square',
-  'users',
-  'plug',
-  'settings'
-);
+$sidebar-icons: ('layout-dashboard', 'database', 'brain', 'activity', 'users', 'plug', 'settings');
 
 @each $icon in $sidebar-icons {
   .icon-#{$icon} {

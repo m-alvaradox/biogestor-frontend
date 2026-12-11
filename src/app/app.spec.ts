@@ -15,12 +15,15 @@ describe('App', () => {
   const authServiceMock = {
     restoreSession: vi.fn(),
     user: () => null,
-    canManageModels: () => false,
+    canManageModels: vi.fn(() => false),
+    canRegisterDatasetVersions: vi.fn(() => false),
   };
 
   beforeEach(async () => {
     authServiceMock.restoreSession.mockReset();
     authServiceMock.restoreSession.mockReturnValue(of(true));
+    authServiceMock.canManageModels.mockReturnValue(false);
+    authServiceMock.canRegisterDatasetVersions.mockReturnValue(false);
 
     await TestBed.configureTestingModule({
       imports: [App],
@@ -78,6 +81,27 @@ describe('App', () => {
     const harness = await RouterTestingHarness.create('/experiments');
 
     expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toContain('Experimentos');
+  });
+
+  it.each(['/observations', '/notifications', '/model-versions'])(
+    'should redirect the removed route %s to the dashboard',
+    async (path) => {
+      await RouterTestingHarness.create(path);
+
+      expect(TestBed.inject(Router).url).toBe('/dashboard');
+    },
+  );
+
+  it('should keep version registration under datasets and models', async () => {
+    authServiceMock.canManageModels.mockReturnValue(true);
+    authServiceMock.canRegisterDatasetVersions.mockReturnValue(true);
+    const harness = await RouterTestingHarness.create('/datasets/42/versions/new');
+    expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toContain(
+      'Registrar versión de dataset',
+    );
+
+    await harness.navigateByUrl('/models/6f1c2a4e-8b1d-4c3a-9e2f-1a2b3c4d5e6f/versions/new');
+    expect(harness.routeNativeElement?.querySelector('app-model-version-form')).not.toBeNull();
   });
 
   it('should redirect the legacy integration route', async () => {

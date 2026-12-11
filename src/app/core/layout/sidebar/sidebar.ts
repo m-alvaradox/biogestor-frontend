@@ -67,19 +67,9 @@ export class Sidebar {
       icon: 'brain',
     },
     {
-      label: 'Versiones',
-      route: '/model-versions',
-      icon: 'git-branch',
-    },
-    {
       label: 'Experimentos',
       route: '/experiments',
       icon: 'activity',
-    },
-    {
-      label: 'Observaciones',
-      route: '/observations',
-      icon: 'message-square',
     },
     {
       label: 'Usuarios',
