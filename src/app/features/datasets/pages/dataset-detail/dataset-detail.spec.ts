@@ -112,15 +112,14 @@ describe('DatasetDetailPage', () => {
       ['channels', '2'],
     ]);
     expect(fields(1)).toEqual([
-      ['Ubicación / referencia', 's3://biogestor/datasets/5/↗'],
+      ['Ubicación / referencia', 's3://biogestor/datasets/5/'],
       ['Formato', '.WAV'],
       ['Tamaño', '2.4 GB'],
       ['Archivos', '12'],
     ]);
-    const reference = fixture.nativeElement.querySelector('.external-link') as HTMLAnchorElement;
-    expect(reference.href).toBe('s3://biogestor/datasets/5/');
-    expect(reference.target).toBe('_blank');
-    expect(reference.rel).toBe('noopener noreferrer');
+    const reference = fixture.nativeElement.querySelector('[aria-labelledby="storage-title"] dd');
+    expect(reference.querySelector('code').textContent.trim()).toBe('s3://biogestor/datasets/5/');
+    expect(reference.querySelector('a')).toBeNull();
   });
 
   it('should display a different dataset with empty values', () => {

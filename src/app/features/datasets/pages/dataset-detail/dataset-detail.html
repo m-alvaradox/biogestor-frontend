@@ -77,21 +77,7 @@
         <h2 id="storage-title">Almacenamiento</h2>
         <dl>
           <dt>Ubicación / referencia</dt>
-          <dd>
-            @if (dataset.storage.s3_uri) {
-              <a
-                class="external-link"
-                [href]="dataset.storage.s3_uri"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                <code>{{ dataset.storage.s3_uri }}</code>
-                <span aria-hidden="true">↗</span>
-              </a>
-            } @else {
-              —
-            }
-          </dd>
+          <dd><code>{{ dataset.storage.s3_uri || '—' }}</code></dd>
           <dt>Formato</dt>
           <dd>{{ dataset.storage.file_format || '—' }}</dd>
           <dt>Tamaño</dt>

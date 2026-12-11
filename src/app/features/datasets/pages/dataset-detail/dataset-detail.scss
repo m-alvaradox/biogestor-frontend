@@ -116,19 +116,6 @@ code {
   font-size: 13px;
 }
 
-.external-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--color-primary);
-  font-weight: 500;
-  text-decoration: none;
-
-  &:hover {
-    text-decoration: underline;
-  }
-}
-
 .list-card {
   margin-top: 24px;
 }
