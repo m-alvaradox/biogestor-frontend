@@ -51,29 +51,46 @@
 
     <div class="detail-grid">
       <section class="card detail-card" aria-labelledby="metadata-title">
-        <h2 id="metadata-title">Metadatos</h2>
-        <dl>
-          <dt>Especie</dt>
-          <dd>{{ dataset.species || '—' }}</dd>
-          <dt>Granja</dt>
-          <dd>{{ dataset.farm || '—' }}</dd>
-          <dt>Piscina</dt>
-          <dd>{{ dataset.pool || '—' }}</dd>
-          <dt>Fecha de captura</dt>
-          <dd>{{ dataset.capture_date ? (dataset.capture_date | date: 'dd/MM/yyyy') : '—' }}</dd>
-          @for (entry of typeMetadata(); track entry.key) {
-            <dt>{{ entry.key }}</dt>
-            <dd>{{ entry.value }}</dd>
-          }
-        </dl>
+        <h2 id="metadata-title">Descripción</h2>
+        <p class="description-text">{{ dataset.description || '—' }}</p>
+
+        <div class="historical-section">
+          <h2>Metadatos históricos</h2>
+          <dl>
+            <dt>Especie</dt>
+            <dd>{{ dataset.species || '—' }}</dd>
+            <dt>Granja</dt>
+            <dd>{{ dataset.farm || '—' }}</dd>
+            <dt>Piscina</dt>
+            <dd>{{ dataset.pool || '—' }}</dd>
+            <dt>Fecha de captura</dt>
+            <dd>{{ dataset.capture_date ? (dataset.capture_date | date: 'dd/MM/yyyy') : '—' }}</dd>
+            @for (entry of typeMetadata(); track entry.key) {
+              <dt>{{ entry.key }}</dt>
+              <dd>{{ entry.value }}</dd>
+            }
+          </dl>
+        </div>
       </section>
 
       <section class="card detail-card" aria-labelledby="storage-title">
         <h2 id="storage-title">Almacenamiento</h2>
         <dl>
-          <dt>Ubicación</dt>
+          <dt>Ubicación / referencia</dt>
           <dd>
-            <code>{{ dataset.storage.s3_uri || '—' }}</code>
+            @if (dataset.storage.s3_uri) {
+              <a
+                class="external-link"
+                [href]="dataset.storage.s3_uri"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <code>{{ dataset.storage.s3_uri }}</code>
+                <span aria-hidden="true">↗</span>
+              </a>
+            } @else {
+              —
+            }
           </dd>
           <dt>Formato</dt>
           <dd>{{ dataset.storage.file_format || '—' }}</dd>

@@ -17,6 +17,7 @@ describe('DatasetDetailPage', () => {
     status: 'active',
     owner: { id: 3, name: 'Dra. Ana Lima' },
     created_at: '2026-10-20T15:30:00Z',
+    description: 'Grabaciones nocturnas de tilapia.',
     species: 'Tilapia',
     farm: 'Granja Norte',
     pool: 'P-01',
@@ -37,6 +38,7 @@ describe('DatasetDetailPage', () => {
     status: 'archived',
     owner: null,
     created_at: '2026-10-18T10:00:00Z',
+    description: null,
     species: null,
     farm: null,
     pool: null,
@@ -98,6 +100,9 @@ describe('DatasetDetailPage', () => {
     expect(text()).toContain('Activo');
     expect(text()).toContain('Investigador: Dra. Ana Lima');
     expect(text()).toContain('Registrado el 20/10/2026');
+    expect(fixture.nativeElement.querySelector('.description-text').textContent.trim()).toBe(
+      'Grabaciones nocturnas de tilapia.',
+    );
     expect(fields(0)).toEqual([
       ['Especie', 'Tilapia'],
       ['Granja', 'Granja Norte'],
@@ -107,11 +112,15 @@ describe('DatasetDetailPage', () => {
       ['channels', '2'],
     ]);
     expect(fields(1)).toEqual([
-      ['Ubicación', 's3://biogestor/datasets/5/'],
+      ['Ubicación / referencia', 's3://biogestor/datasets/5/↗'],
       ['Formato', '.WAV'],
       ['Tamaño', '2.4 GB'],
       ['Archivos', '12'],
     ]);
+    const reference = fixture.nativeElement.querySelector('.external-link') as HTMLAnchorElement;
+    expect(reference.href).toBe('s3://biogestor/datasets/5/');
+    expect(reference.target).toBe('_blank');
+    expect(reference.rel).toBe('noopener noreferrer');
   });
 
   it('should display a different dataset with empty values', () => {
@@ -123,6 +132,7 @@ describe('DatasetDetailPage', () => {
     expect(text()).toContain('Imagen');
     expect(text()).toContain('Archivado');
     expect(text()).toContain('Investigador: —');
+    expect(fixture.nativeElement.querySelector('.description-text').textContent.trim()).toBe('—');
     expect(fields(0).map(([, value]) => value)).toEqual(['—', '—', '—', '—']);
     expect(fields(1).map(([, value]) => value)).toEqual(['—', '—', '—', '—']);
   });

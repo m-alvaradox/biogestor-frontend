@@ -64,6 +64,7 @@ describe('DatasetService', () => {
       status: 'active',
       owner: { id: 3, name: 'Dra. Ana Lima' },
       created_at: '2026-10-20T15:30:00Z',
+      description: null,
       species: 'Tilapia',
       farm: 'Granja Norte',
       pool: 'P-01',
@@ -94,19 +95,12 @@ describe('DatasetService', () => {
       type: 'audio',
       status: 'active',
       description: null,
-      species: 'Tilapia',
-      farm: null,
-      pool: null,
-      capture_date: null,
-      license: null,
       owner: 2,
-      type_metadata: { microphone: 'Hidrófono genérico', sample_rate: 44100 },
-      storage: { s3_uri: null, file_format: null, size_bytes: null, file_count: null },
+      storage: { s3_uri: null },
     };
     const created: DatasetCreated = {
-      ...payload,
       id: 9,
-      created_at: '2026-11-04T10:00:00Z',
+      name: 'Lote de audio de tilapia 002',
     };
     let response: DatasetCreated | undefined;
 
@@ -122,22 +116,12 @@ describe('DatasetService', () => {
   });
 
   it('sends the changed fields of a dataset to the API', () => {
-    const payload: DatasetUpdatePayload = { name: 'Cantos de tilapia v2', species: null };
+    const payload: DatasetUpdatePayload = {
+      storage: { s3_uri: 's3://biogestor/datasets/5/v2/' },
+    };
     const updated: DatasetCreated = {
       id: 5,
       name: 'Cantos de tilapia v2',
-      type: 'audio',
-      status: 'active',
-      owner: 3,
-      created_at: '2026-10-20T15:30:00Z',
-      description: 'Grabaciones nocturnas',
-      species: null,
-      farm: null,
-      pool: null,
-      capture_date: null,
-      license: null,
-      type_metadata: null,
-      storage: { s3_uri: null, file_format: null, size_bytes: null, file_count: null },
     };
     let response: DatasetCreated | undefined;
 

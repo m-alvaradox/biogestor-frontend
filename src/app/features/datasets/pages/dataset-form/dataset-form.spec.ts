@@ -143,25 +143,19 @@ describe('DatasetForm', () => {
     expect(fixture.nativeElement.querySelectorAll('.field-error').length).toBe(2);
   });
 
-  it('should validate length, future capture dates and non-negative integers', () => {
+  it('should validate name length', () => {
     component.form.patchValue({
       name: 'a'.repeat(151),
-      capture_date: '2999-01-01',
-      size_bytes: -1,
-      file_count: 1.5,
     });
     component.form.markAllAsTouched();
     fixture.detectChanges();
 
     expect(component.errorFor('name')).toBe('Máximo 150 caracteres.');
-    expect(component.errorFor('capture_date')).toBe('La fecha de captura no puede ser futura.');
-    expect(component.errorFor('size_bytes')).toBe('Debe ser un número entero mayor o igual a 0.');
-    expect(component.errorFor('file_count')).toBe('Debe ser un número entero mayor o igual a 0.');
   });
 
-  it('should send a trimmed payload with nulls for empty fields and return to the catalog', () => {
+  it('should omit historical fields when registering a dataset', () => {
     fillRequired();
-    component.form.patchValue({ species: 'Tilapia', s3_uri: 's3://biogestor-data/audio/002/' });
+    component.form.patchValue({ s3_uri: 's3://biogestor-data/audio/002/' });
     submit();
 
     const request = http.expectOne('/api/v1/datasets/');
@@ -171,20 +165,20 @@ describe('DatasetForm', () => {
       type: 'audio',
       status: 'active',
       description: null,
-      species: 'Tilapia',
-      farm: null,
-      pool: null,
-      capture_date: null,
-      license: null,
       owner: null,
-      type_metadata: null,
       storage: {
         s3_uri: 's3://biogestor-data/audio/002/',
-        file_format: null,
-        size_bytes: null,
-        file_count: null,
       },
     });
+    expect(request.request.body).not.toHaveProperty('species');
+    expect(request.request.body).not.toHaveProperty('farm');
+    expect(request.request.body).not.toHaveProperty('pool');
+    expect(request.request.body).not.toHaveProperty('capture_date');
+    expect(request.request.body).not.toHaveProperty('license');
+    expect(request.request.body).not.toHaveProperty('type_metadata');
+    expect(request.request.body.storage).not.toHaveProperty('file_format');
+    expect(request.request.body.storage).not.toHaveProperty('size_bytes');
+    expect(request.request.body.storage).not.toHaveProperty('file_count');
     expect(element<HTMLButtonElement>('button[type="submit"]').disabled).toBe(true);
 
     request.flush({ id: 9, name: 'Lote de audio de tilapia 002' });
@@ -249,6 +243,18 @@ describe('DatasetForm', () => {
     expect(cancel.textContent?.trim()).toBe('Cancelar');
     expect(cancel.getAttribute('href')).toBe('/datasets');
   });
+
+  it('should not render historical fields', () => {
+    expect(element('#species')).toBeNull();
+    expect(element('#farm')).toBeNull();
+    expect(element('#pool')).toBeNull();
+    expect(element('#capture_date')).toBeNull();
+    expect(element('#license')).toBeNull();
+    expect(element('#file_format')).toBeNull();
+    expect(element('#size_bytes')).toBeNull();
+    expect(element('#file_count')).toBeNull();
+    expect(element('[formArrayName="custom_fields"]')).toBeNull();
+  });
 });
 
 describe('DatasetForm in edit mode', () => {
@@ -264,6 +270,7 @@ describe('DatasetForm in edit mode', () => {
     status: 'processing',
     owner: { id: 3, name: 'Ing. Carlos Mora' },
     created_at: '2026-10-20T15:30:00Z',
+    description: 'Grabaciones nocturnas',
     species: 'Tilapia',
     farm: 'Granja Norte',
     pool: null,
@@ -344,20 +351,12 @@ describe('DatasetForm in edit mode', () => {
     expect(value.type).toBe('audio');
     expect(value.status).toBe('processing');
     expect(value.owner).toBe(3);
-    expect(value.species).toBe('Tilapia');
-    expect(value.pool).toBe('');
-    expect(value.capture_date).toBe('2026-10-01');
+    expect(value.description).toBe('Grabaciones nocturnas');
     expect(value.s3_uri).toBe('s3://biogestor/datasets/5/');
-    expect(value.size_bytes).toBe(1024);
-    expect(value.type_fields).toEqual({ microphone: '', sample_rate: 44100 });
-    expect(value.custom_fields).toEqual([
-      { key: 'hydrophone_depth', value: '2' },
-      { key: 'tags', value: '["noche","lluvia"]' },
-    ]);
     expect(component.form.pristine).toBe(true);
   });
 
-  it('should send a PATCH and return to the detail with the new name', () => {
+  it('should send only the changed name and return to the detail', () => {
     loadDataset();
 
     component.form.controls.name.setValue('Cantos de tilapia v2');
@@ -365,13 +364,7 @@ describe('DatasetForm in edit mode', () => {
 
     const request = http.expectOne('/api/v1/datasets/5/');
     expect(request.request.method).toBe('PATCH');
-    expect(request.request.body.name).toBe('Cantos de tilapia v2');
-    expect(request.request.body.owner).toBe(3);
-    expect(request.request.body.type_metadata).toEqual({
-      sample_rate: 44100,
-      hydrophone_depth: '2',
-      tags: '["noche","lluvia"]',
-    });
+    expect(request.request.body).toEqual({ name: 'Cantos de tilapia v2' });
 
     request.flush({ ...detail, name: 'Cantos de tilapia v2', owner: 3 });
 
@@ -380,7 +373,7 @@ describe('DatasetForm in edit mode', () => {
     });
   });
 
-  it('should not send description, license or status when the API did not provide them', () => {
+  it('should not send unchanged fields when the status is null', () => {
     loadDataset({ ...detail, status: null });
 
     expect(element<HTMLSelectElement>('#status').selectedOptions[0].textContent?.trim()).toBe(
@@ -390,21 +383,39 @@ describe('DatasetForm in edit mode', () => {
     submit();
 
     const body = http.expectOne('/api/v1/datasets/5/').request.body;
-    expect('description' in body).toBe(false);
-    expect('license' in body).toBe(false);
-    expect('status' in body).toBe(false);
+    expect(body).toEqual({});
   });
 
-  it('should send description when the user writes one', () => {
+  it('should send a description when the user writes one', () => {
     loadDataset();
 
-    component.form.controls.description.setValue('Grabaciones nocturnas');
-    component.form.controls.description.markAsDirty();
+    component.form.controls.description.setValue('Grabaciones nocturnas v2');
     submit();
 
     const body = http.expectOne('/api/v1/datasets/5/').request.body;
-    expect(body.description).toBe('Grabaciones nocturnas');
-    expect(body.status).toBe('processing');
+    expect(body).toEqual({ description: 'Grabaciones nocturnas v2' });
+  });
+
+  it('should explicitly send null when the user clears the description', () => {
+    loadDataset();
+
+    component.form.controls.description.setValue('');
+    submit();
+
+    expect(http.expectOne('/api/v1/datasets/5/').request.body).toEqual({
+      description: null,
+    });
+  });
+
+  it('should send only storage.s3_uri when the reference changes', () => {
+    loadDataset();
+
+    component.form.controls.s3_uri.setValue('s3://biogestor/datasets/5/v2/');
+    submit();
+
+    expect(http.expectOne('/api/v1/datasets/5/').request.body).toEqual({
+      storage: { s3_uri: 's3://biogestor/datasets/5/v2/' },
+    });
   });
 
   it('should link the cancel button back to the dataset detail', () => {

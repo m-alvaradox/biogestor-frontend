@@ -33,38 +33,42 @@ export interface DatasetStorage {
 }
 
 export interface DatasetDetail extends Dataset {
+  description: string | null;
   species: string | null;
   farm: string | null;
   pool: string | null;
   capture_date: string | null;
   type_metadata: Record<string, unknown> | null;
   storage: DatasetStorage;
-  description?: string | null;
   license?: string | null;
 }
 
 export interface DatasetCreatePayload {
   name: string;
   type: DatasetType;
-  status: DatasetStatus;
-  description: string | null;
-  species: string | null;
-  farm: string | null;
-  pool: string | null;
-  capture_date: string | null;
-  license: string | null;
-  owner: number | null;
-  type_metadata: Record<string, unknown> | null;
-  storage: DatasetStorage;
+  status?: DatasetStatus;
+  description?: string | null;
+  owner?: number | null;
+  storage?: {
+    s3_uri?: string | null;
+  };
 }
 
-export interface DatasetCreated extends Omit<DatasetCreatePayload, 'status'> {
+export interface DatasetCreated {
   id: number;
-  status: DatasetStatus | null;
-  created_at: string;
+  name: string;
 }
 
-export type DatasetUpdatePayload = Partial<DatasetCreatePayload>;
+export interface DatasetUpdatePayload {
+  name?: string;
+  type?: DatasetType;
+  status?: DatasetStatus;
+  description?: string | null;
+  owner?: number | null;
+  storage?: {
+    s3_uri?: string | null;
+  };
+}
 
 export interface DatasetVersion {
   id: string;

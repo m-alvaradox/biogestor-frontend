@@ -122,226 +122,22 @@
         </div>
       </section>
 
-      <section class="card form-card" aria-labelledby="metadata-title">
-        <h2 id="metadata-title">Metadatos</h2>
-
-        <div class="field-row">
-          <div class="field">
-            <label for="species">Especie</label>
-            <input
-              id="species"
-              type="text"
-              formControlName="species"
-              placeholder="Ej.: Tilapia"
-              [class.invalid]="errorFor('species')"
-            />
-            @if (errorFor('species'); as message) {
-              <p class="field-error">{{ message }}</p>
-            }
-          </div>
-
-          <div class="field">
-            <label for="farm">Camaronera / granja</label>
-            <input
-              id="farm"
-              type="text"
-              formControlName="farm"
-              placeholder="Ej.: Granja Norte"
-              [class.invalid]="errorFor('farm')"
-            />
-            @if (errorFor('farm'); as message) {
-              <p class="field-error">{{ message }}</p>
-            }
-          </div>
-        </div>
-
-        <div class="field-row">
-          <div class="field">
-            <label for="pool">Piscina</label>
-            <input
-              id="pool"
-              type="text"
-              formControlName="pool"
-              placeholder="Ej.: P-01"
-              [class.invalid]="errorFor('pool')"
-            />
-            @if (errorFor('pool'); as message) {
-              <p class="field-error">{{ message }}</p>
-            }
-          </div>
-
-          <div class="field">
-            <label for="capture_date">Fecha de captura</label>
-            <input
-              id="capture_date"
-              type="date"
-              formControlName="capture_date"
-              [max]="maxDate"
-              [class.invalid]="errorFor('capture_date')"
-            />
-            @if (errorFor('capture_date'); as message) {
-              <p class="field-error">{{ message }}</p>
-            }
-          </div>
-        </div>
-
-        <div class="field">
-          <label for="license">Licencia</label>
-          <input
-            id="license"
-            type="text"
-            formControlName="license"
-            placeholder="Ej.: CC BY 4.0"
-            [class.invalid]="errorFor('license')"
-          />
-          @if (errorFor('license'); as message) {
-            <p class="field-error">{{ message }}</p>
-          }
-        </div>
-
-        @if (typeFields().length > 0) {
-          <div class="metadata-group" formGroupName="type_fields">
-            <h3>Datos de {{ typeLabel() }}</h3>
-
-            <div class="field-row">
-              @for (field of typeFields(); track field.key) {
-                <div class="field">
-                  <label [for]="'meta-' + field.key">{{ field.label }}</label>
-                  @if (field.kind === 'number') {
-                    <input
-                      [id]="'meta-' + field.key"
-                      type="number"
-                      min="0"
-                      step="any"
-                      [formControlName]="field.key"
-                      [placeholder]="field.placeholder"
-                      [class.invalid]="typeFieldError(field.key)"
-                    />
-                  } @else {
-                    <input
-                      [id]="'meta-' + field.key"
-                      type="text"
-                      [formControlName]="field.key"
-                      [placeholder]="field.placeholder"
-                    />
-                  }
-                  @if (field.kind === 'list') {
-                    <p class="field-hint">Separa los valores con comas.</p>
-                  }
-                  @if (typeFieldError(field.key); as message) {
-                    <p class="field-error">{{ message }}</p>
-                  }
-                </div>
-              }
-            </div>
-          </div>
-        }
-
-        <div class="metadata-group" formArrayName="custom_fields">
-          <h3>Campos adicionales</h3>
-          <p class="field-hint">Agrega otros datos del conjunto como pares campo: valor.</p>
-
-          @for (row of form.controls.custom_fields.controls; track row; let i = $index) {
-            <div class="custom-field" [formGroupName]="i">
-              <div class="custom-field-inputs">
-                <input
-                  type="text"
-                  formControlName="key"
-                  placeholder="Campo"
-                  [attr.aria-label]="'Nombre del campo adicional ' + (i + 1)"
-                  [class.invalid]="customFieldError(i)"
-                />
-                <input
-                  type="text"
-                  formControlName="value"
-                  placeholder="Valor"
-                  [attr.aria-label]="'Valor del campo adicional ' + (i + 1)"
-                />
-                <button
-                  type="button"
-                  class="btn-link-danger"
-                  (click)="removeCustomField(i)"
-                  [attr.aria-label]="'Quitar el campo adicional ' + (i + 1)"
-                >
-                  Quitar
-                </button>
-              </div>
-              @if (customFieldError(i); as message) {
-                <p class="field-error">{{ message }}</p>
-              }
-            </div>
-          }
-
-          <button type="button" class="btn-add-field" (click)="addCustomField()">
-            + Agregar campo
-          </button>
-        </div>
-      </section>
-
       <section class="card form-card" aria-labelledby="storage-title">
-        <h2 id="storage-title">Almacenamiento</h2>
+        <h2 id="storage-title">Ubicación / referencia</h2>
 
         <div class="field">
-          <label for="s3_uri">Referencia en S3</label>
+          <label for="s3_uri">Ubicación o referencia</label>
           <input
             id="s3_uri"
             type="text"
             class="mono"
             formControlName="s3_uri"
-            placeholder="s3://biogestor-data/audio/lote-002/"
+            placeholder="https://drive.google.com/... o https://dropbox.com/... "
             [class.invalid]="errorFor('s3_uri')"
           />
           @if (errorFor('s3_uri'); as message) {
             <p class="field-error">{{ message }}</p>
           }
-        </div>
-
-        <div class="field-row field-row-3">
-          <div class="field">
-            <label for="file_format">Formato</label>
-            <input
-              id="file_format"
-              type="text"
-              formControlName="file_format"
-              placeholder="Ej.: .WAV"
-              [class.invalid]="errorFor('file_format')"
-            />
-            @if (errorFor('file_format'); as message) {
-              <p class="field-error">{{ message }}</p>
-            }
-          </div>
-
-          <div class="field">
-            <label for="size_bytes">Tamaño (bytes)</label>
-            <input
-              id="size_bytes"
-              type="number"
-              min="0"
-              step="1"
-              formControlName="size_bytes"
-              placeholder="Ej.: 1048576"
-              [class.invalid]="errorFor('size_bytes')"
-            />
-            @if (errorFor('size_bytes'); as message) {
-              <p class="field-error">{{ message }}</p>
-            }
-          </div>
-
-          <div class="field">
-            <label for="file_count">Número de archivos</label>
-            <input
-              id="file_count"
-              type="number"
-              min="0"
-              step="1"
-              formControlName="file_count"
-              placeholder="Ej.: 120"
-              [class.invalid]="errorFor('file_count')"
-            />
-            @if (errorFor('file_count'); as message) {
-              <p class="field-error">{{ message }}</p>
-            }
-          </div>
         </div>
       </section>
     </div>
