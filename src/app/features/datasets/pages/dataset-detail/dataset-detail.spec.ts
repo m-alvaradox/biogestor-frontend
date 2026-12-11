@@ -125,7 +125,7 @@ describe('DatasetDetailPage', () => {
     expect(JSON.parse(metadataFields[5][1])).toEqual({ depth: 2 });
     expect(metadataFields[6]).toEqual(['note', 'null']);
     expect(fields(1)).toEqual([
-      ['Ubicación / referencia', 's3://biogestor/datasets/5/'],
+      ['Ubicación / referencia', 's3://biogestor/datasets/5/ Copiar'],
       ['Formato', '.WAV'],
       ['Tamaño', '2.4 GB'],
       ['Archivos', '12'],
@@ -133,6 +133,37 @@ describe('DatasetDetailPage', () => {
     const reference = fixture.nativeElement.querySelector('[aria-labelledby="storage-title"] dd');
     expect(reference.querySelector('code').textContent.trim()).toBe('s3://biogestor/datasets/5/');
     expect(reference.querySelector('a')).toBeNull();
+    expect(reference.querySelector('button').textContent.trim()).toBe('Copiar');
+  });
+
+  it('should link valid HTTPS references in a new tab', () => {
+    open('5');
+    http.expectOne('/api/v1/datasets/5/').flush({
+      ...audioDataset,
+      storage_uri: 'https://drive.google.com/file/d/example',
+    });
+    fixture.detectChanges();
+
+    const reference = fixture.nativeElement.querySelector(
+      '[aria-labelledby="storage-title"] a',
+    ) as HTMLAnchorElement;
+    expect(reference.href).toBe('https://drive.google.com/file/d/example');
+    expect(reference.target).toBe('_blank');
+    expect(reference.rel).toBe('noopener noreferrer');
+  });
+
+  it('should show historical invalid references as selectable text', () => {
+    open('5');
+    http.expectOne('/api/v1/datasets/5/').flush({
+      ...audioDataset,
+      storage_uri: 'javascript:alert(1)',
+    });
+    fixture.detectChanges();
+
+    const reference = fixture.nativeElement.querySelector('[aria-labelledby="storage-title"] dd');
+    expect(reference.querySelector('code').textContent.trim()).toBe('javascript:alert(1)');
+    expect(reference.querySelector('a')).toBeNull();
+    expect(reference.querySelector('button')).toBeNull();
   });
 
   it('should display a different dataset with empty values', () => {
@@ -449,12 +480,29 @@ describe('DatasetDetailPage', () => {
           'v2',
           '09/12/2026 ' + new Date('2026-12-09T14:05:00Z').toTimeString().slice(0, 5),
           'Dra. Ana Lima',
-          's3://biogestor-seed/datasets/5/v2/manifest.json',
+          's3://biogestor-seed/datasets/5/v2/manifest.json Copiar',
           'abcdef012345…',
         ],
       ]);
       const checksum = card('Historial de versiones').querySelectorAll('td code')[1];
       expect(checksum.getAttribute('title')).toBe('abcdef0123456789'.repeat(4));
+    });
+
+    it('should link HTTPS version references and keep S3 references copyable', () => {
+      load();
+      versionsRequest().flush({
+        ...versionsPage,
+        items: [{ ...versionsPage.items[0], storage_uri: 'https://drive.google.com/file/d/v2' }],
+      });
+      linkedRequest().flush(empty);
+      usersRequest().flush([]);
+      fixture.detectChanges();
+
+      const reference = card('Historial de versiones').querySelector('app-external-reference')!;
+      const link = reference.querySelector('a') as HTMLAnchorElement;
+      expect(link.href).toBe('https://drive.google.com/file/d/v2');
+      expect(link.target).toBe('_blank');
+      expect(link.rel).toBe('noopener noreferrer');
     });
 
     it('should show a dash when the registrant cannot be resolved', () => {

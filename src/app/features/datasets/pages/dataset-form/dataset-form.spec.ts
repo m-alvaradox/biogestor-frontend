@@ -165,7 +165,7 @@ describe('DatasetForm', () => {
 
   it('should omit historical fields when registering a dataset', () => {
     fillRequired();
-    component.form.patchValue({ s3_uri: 's3://biogestor-data/audio/002/' });
+    component.form.patchValue({ storage_uri: 's3://biogestor-data/audio/002/' });
     submit();
 
     const request = http.expectOne('/api/v1/datasets/');
@@ -176,9 +176,7 @@ describe('DatasetForm', () => {
       status: 'active',
       description: null,
       owner: null,
-      storage: {
-        s3_uri: 's3://biogestor-data/audio/002/',
-      },
+      storage_uri: 's3://biogestor-data/audio/002/',
     });
     expect(request.request.body).not.toHaveProperty('species');
     expect(request.request.body).not.toHaveProperty('farm');
@@ -186,9 +184,7 @@ describe('DatasetForm', () => {
     expect(request.request.body).not.toHaveProperty('capture_date');
     expect(request.request.body).not.toHaveProperty('license');
     expect(request.request.body).not.toHaveProperty('type_metadata');
-    expect(request.request.body.storage).not.toHaveProperty('file_format');
-    expect(request.request.body.storage).not.toHaveProperty('size_bytes');
-    expect(request.request.body.storage).not.toHaveProperty('file_count');
+    expect(request.request.body).not.toHaveProperty('storage');
     expect(request.request.body).not.toHaveProperty('metadata');
     expect(element<HTMLButtonElement>('button[type="submit"]').disabled).toBe(true);
 
@@ -250,7 +246,7 @@ describe('DatasetForm', () => {
       {
         name: ['Asegúrese de que este campo no tenga más de 150 caracteres.'],
         owner: ['Clave primaria "99" inválida - objeto no existe.'],
-        storage: { s3_uri: ['Referencia no válida.'] },
+        storage_uri: ['Referencia no válida.'],
         metadata: ['Los nombres de campo de metadata deben ser texto no vacío.'],
         __all__: ['Ya existe un dataset con esta referencia de S3.'],
       },
@@ -261,7 +257,7 @@ describe('DatasetForm', () => {
     expect(component.errorFor('name')).toBe(
       'Asegúrese de que este campo no tenga más de 150 caracteres.',
     );
-    expect(component.errorFor('s3_uri')).toBe('Referencia no válida.');
+    expect(component.errorFor('storage_uri')).toBe('Referencia no válida.');
     expect(component.errorFor('owner')).toBe('Clave primaria "99" inválida - objeto no existe.');
     expect(element('.submit-error').textContent).toContain(
       'Ya existe un dataset con esta referencia de S3.',
@@ -415,7 +411,7 @@ describe('DatasetForm in edit mode', () => {
     expect(value.status).toBe('processing');
     expect(value.owner).toBe(3);
     expect(value.description).toBe('Grabaciones nocturnas');
-    expect(value.s3_uri).toBe('s3://biogestor/datasets/5/');
+    expect(value.storage_uri).toBe('s3://biogestor/datasets/5/');
     expect(value.metadata_fields.slice(0, 5)).toEqual([
       { key: 'código', value_type: 'string', value: '001' },
       { key: ' código ', value_type: 'string', value: 'valor histórico' },
@@ -537,15 +533,62 @@ describe('DatasetForm in edit mode', () => {
     });
   });
 
-  it('should send only storage.s3_uri when the reference changes', () => {
+  it('should send only storage_uri when the reference changes', () => {
     loadDataset();
 
-    component.form.controls.s3_uri.setValue('s3://biogestor/datasets/5/v2/');
+    component.form.controls.storage_uri.setValue('s3://biogestor/datasets/5/v2/');
     submit();
 
     expect(http.expectOne('/api/v1/datasets/5/').request.body).toEqual({
-      storage: { s3_uri: 's3://biogestor/datasets/5/v2/' },
+      storage_uri: 's3://biogestor/datasets/5/v2/',
     });
+  });
+
+  it('should send storage_uri null when the reference is cleared', () => {
+    loadDataset();
+
+    component.form.controls.storage_uri.setValue('');
+    submit();
+
+    expect(http.expectOne('/api/v1/datasets/5/').request.body).toEqual({
+      storage_uri: null,
+    });
+  });
+
+  it('should respect an explicit null storage_uri instead of the legacy alias', () => {
+    loadDataset({ ...detail, storage_uri: null });
+
+    expect(component.form.controls.storage_uri.value).toBeNull();
+
+    component.form.controls.name.setValue('Cantos de tilapia v2');
+    submit();
+
+    expect(http.expectOne('/api/v1/datasets/5/').request.body).toEqual({
+      name: 'Cantos de tilapia v2',
+    });
+  });
+
+  it('should reject invalid reference schemes', () => {
+    loadDataset();
+    component.form.patchValue({ name: 'Dataset', type: 'audio' });
+
+    for (const reference of [
+      'javascript:alert(1)',
+      'data:text/plain,test',
+      'file:///tmp/data',
+      'http://example.com/data',
+      'https://user:password@example.com/data',
+    ]) {
+      component.form.controls.storage_uri.setValue(reference);
+      component.form.controls.storage_uri.markAsTouched();
+      expect(component.form.controls.storage_uri.errors).toEqual({ invalidStorageUri: true });
+      expect(component.errorFor('storage_uri')).toBe(
+        'Introduce una referencia HTTPS o s3:// válida.',
+      );
+    }
+    submit();
+
+    http.expectNone('/api/v1/datasets/');
   });
 
   it('should link the cancel button back to the dataset detail', () => {

@@ -45,6 +45,7 @@ export type DatasetMetadata = Record<string, DatasetMetadataValue>;
 export interface DatasetDetail extends Dataset {
   description: string | null;
   metadata: DatasetMetadata;
+  storage_uri?: string | null;
   species: string | null;
   farm: string | null;
   pool: string | null;
@@ -60,10 +61,8 @@ export interface DatasetCreatePayload {
   status?: DatasetStatus;
   description?: string | null;
   metadata?: DatasetMetadata;
+  storage_uri?: string | null;
   owner?: number | null;
-  storage?: {
-    s3_uri?: string | null;
-  };
 }
 
 export interface DatasetCreated {
@@ -77,10 +76,8 @@ export interface DatasetUpdatePayload {
   status?: DatasetStatus;
   description?: string | null;
   metadata?: DatasetMetadata;
+  storage_uri?: string | null;
   owner?: number | null;
-  storage?: {
-    s3_uri?: string | null;
-  };
 }
 
 export interface DatasetVersion {

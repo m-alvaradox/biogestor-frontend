@@ -173,6 +173,12 @@ describe('ModelDetail', () => {
     expect(text()).toContain('Aprobado');
     expect(text()).toContain('Acc 94.3% · F1 93.3%');
     expect(text()).toContain('Entrenamiento: 2 · Prueba: 1');
+    const artifacts = fixture.nativeElement.querySelectorAll('tbody tr app-external-reference');
+    expect(artifacts).toHaveLength(2);
+    expect(artifacts[0].textContent).toContain(
+      's3://biogestor-artefactos/models/aquavoice/v3/model.bin',
+    );
+    expect(artifacts[0].querySelector('button').textContent.trim()).toBe('Copiar');
 
     button('Cargar más')!.click();
     const request = http.expectOne((req) => req.url === VERSIONS_URL);
@@ -182,6 +188,19 @@ describe('ModelDetail', () => {
 
     expect(fixture.nativeElement.querySelectorAll('tbody tr').length).toBe(3);
     expect(button('Cargar más')).toBeUndefined();
+  });
+
+  it('should link HTTPS artifacts and keep S3 artifacts copyable', () => {
+    respondModel();
+    const page = versionPage(null, [1]);
+    page.items[0].artifact_uri = 'https://huggingface.co/example/model';
+    respondVersions(page);
+
+    const artifact = fixture.nativeElement.querySelector('tbody tr app-external-reference')!;
+    const link = artifact.querySelector('a') as HTMLAnchorElement;
+    expect(link.href).toBe('https://huggingface.co/example/model');
+    expect(link.target).toBe('_blank');
+    expect(link.rel).toBe('noopener noreferrer');
   });
 
   it('should filter the versions by status and keep the filter when loading more', () => {

@@ -10,6 +10,7 @@ import {
   Validators,
 } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
+import { classifyExternalReference } from '../../../../shared/utils/external-reference';
 
 import { Dataset, DatasetVersion } from '../../../datasets/models/dataset';
 import { DatasetService } from '../../../datasets/services/dataset';
@@ -55,52 +56,14 @@ function positiveInteger(control: AbstractControl): ValidationErrors | null {
     : { positiveInteger: true };
 }
 
-function validS3Uri(control: AbstractControl): ValidationErrors | null {
+function validArtifactUri(control: AbstractControl): ValidationErrors | null {
   const value = control.value as string;
 
   if (!value) {
     return null;
   }
 
-  const match = /^s3:\/\/([^/]+)\/(.+)$/.exec(value);
-
-  if (!match) {
-    return { invalidS3Uri: true };
-  }
-
-  const [, bucket, key] = match;
-
-  const validBucket =
-    /^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/.test(bucket) &&
-    !bucket.includes('..') &&
-    !/^\d+(?:\.\d+){3}$/.test(bucket) &&
-    !['xn--', 'sthree-', 'amzn-s3-demo-'].some((prefix) => bucket.startsWith(prefix)) &&
-    !['-s3alias', '--ol-s3', '.mrap', '--x-s3', '--table-s3'].some((suffix) =>
-      bucket.endsWith(suffix),
-    );
-
-  const segments = key.split('/');
-
-  const validKey =
-    key.length <= 1024 &&
-    segments.every(
-      (segment) => /^[A-Za-z0-9._~-]+$/.test(segment) && segment !== '.' && segment !== '..',
-    );
-
-  return validBucket && validKey ? null : { invalidS3Uri: true };
-}
-
-function matchingVersion(control: AbstractControl): ValidationErrors | null {
-  const versionNumber = control.get('version_number')?.value;
-  const artifactUri = control.get('artifact_uri')?.value as string;
-
-  if (!Number.isInteger(versionNumber) || versionNumber < 1 || !artifactUri) {
-    return null;
-  }
-
-  const segments = artifactUri.split('/').slice(3, -1);
-
-  return segments.includes(`v${versionNumber}`) ? null : { versionSegment: true };
+  return classifyExternalReference(value) === 'invalid' ? { invalidArtifactUri: true } : null;
 }
 
 function validDatasetUsages(control: AbstractControl): ValidationErrors | null {
@@ -160,17 +123,12 @@ export class ModelVersionForm implements OnInit {
 
   readonly cancelLink = computed(() => ['/models', this.id()]);
 
-  readonly form = this.fb.group(
-    {
-      version_number: [null as number | null, [Validators.required, positiveInteger]],
-      artifact_uri: ['', [Validators.required, Validators.maxLength(2048), validS3Uri]],
-      checksum: ['', [Validators.required, Validators.pattern(/^[a-f0-9]{64}$/)]],
-      dataset_usages: this.fb.array<UsageGroup>([], { validators: [validDatasetUsages] }),
-    },
-    {
-      validators: [matchingVersion],
-    },
-  );
+  readonly form = this.fb.group({
+    version_number: [null as number | null, [Validators.required, positiveInteger]],
+    artifact_uri: ['', [Validators.required, Validators.maxLength(2048), validArtifactUri]],
+    checksum: ['', [Validators.required, Validators.pattern(/^[a-f0-9]{64}$/)]],
+    dataset_usages: this.fb.array<UsageGroup>([], { validators: [validDatasetUsages] }),
+  });
 
   get usages() {
     return this.form.controls.dataset_usages;
@@ -385,16 +343,12 @@ export class ModelVersionForm implements OnInit {
       return 'La referencia supera la longitud permitida.';
     }
 
-    if (control.hasError('invalidS3Uri')) {
-      return 'Introduce una referencia S3 válida a un objeto.';
+    if (control.hasError('invalidArtifactUri')) {
+      return 'Introduce una referencia HTTPS o s3:// válida.';
     }
 
     if (control.hasError('pattern')) {
       return 'Introduce un SHA-256 de 64 caracteres hexadecimales en minúsculas.';
-    }
-
-    if (field === 'artifact_uri' && this.form.hasError('versionSegment')) {
-      return `Incluye el segmento v${this.form.controls.version_number.value} antes del archivo.`;
     }
 
     return '';

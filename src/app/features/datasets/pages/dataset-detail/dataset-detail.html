@@ -80,7 +80,11 @@
         <dl>
           <dt>Ubicación / referencia</dt>
           <dd>
-            <code>{{ dataset.storage.s3_uri || '—' }}</code>
+            @if (reference(dataset); as storageUri) {
+              <app-external-reference [reference]="storageUri" />
+            } @else {
+              —
+            }
           </dd>
           <dt>Formato</dt>
           <dd>{{ dataset.storage.file_format || '—' }}</dd>
@@ -116,7 +120,7 @@
                   <td>{{ version.created_at | date: 'dd/MM/yyyy HH:mm' }}</td>
                   <td>{{ userName(version.created_by_id) }}</td>
                   <td>
-                    <code>{{ version.storage_uri }}</code>
+                    <app-external-reference [reference]="version.storage_uri" />
                   </td>
                   <td>
                     <code [title]="version.checksum">{{ shortChecksum(version.checksum) }}</code>

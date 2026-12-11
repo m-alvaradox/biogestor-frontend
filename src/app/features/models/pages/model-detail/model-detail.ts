@@ -16,9 +16,10 @@ import {
 } from '../../models/ml-model-labels';
 import { MlModelService, loadErrorMessage } from '../../services/ml-model';
 import { AuthService } from '../../../../core/auth/auth.service';
+import { ExternalReference } from '../../../../shared/ui/external-reference/external-reference';
 
 @Component({
-  imports: [DatePipe, RouterLink, ModelStatusBadge],
+  imports: [DatePipe, RouterLink, ModelStatusBadge, ExternalReference],
   selector: 'app-model-detail',
   styleUrl: './model-detail.scss',
   templateUrl: './model-detail.html',

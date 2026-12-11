@@ -1,13 +1,16 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
 import {
+  AbstractControl,
   FormControl,
   FormGroup,
   NonNullableFormBuilder,
   ReactiveFormsModule,
+  ValidationErrors,
   Validators,
 } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
+import { classifyExternalReference } from '../../../../shared/utils/external-reference';
 import { DATASET_STATUS_LABELS, DATASET_TYPE_LABELS } from '../../models/dataset-labels';
 import {
   DatasetCreatePayload,
@@ -22,7 +25,7 @@ import {
 import { DatasetService } from '../../services/dataset';
 import { UserService } from '../../../users/services/user';
 
-type FieldName = 'name' | 'type' | 'status' | 'description' | 'owner' | 's3_uri';
+type FieldName = 'name' | 'type' | 'status' | 'description' | 'owner' | 'storage_uri';
 
 type LoadState = 'idle' | 'loading' | 'ready' | 'not-found' | 'error';
 
@@ -34,9 +37,19 @@ type MetadataFieldGroup = FormGroup<{
   value: FormControl<string>;
 }>;
 
-function textOrNull(value: string): string | null {
+function textOrNull(value: string | null): string | null {
+  if (value === null) {
+    return null;
+  }
   const trimmed = value.trim();
   return trimmed === '' ? null : trimmed;
+}
+
+function validStorageUri(control: AbstractControl): ValidationErrors | null {
+  const value = control.value as string | null;
+  return value === null || value === '' || classifyExternalReference(value) !== 'invalid'
+    ? null
+    : { invalidStorageUri: true };
 }
 
 function metadataValueType(value: DatasetMetadataValue): MetadataValueType {
@@ -109,7 +122,7 @@ export class DatasetForm implements OnInit {
     status: DatasetStatus | '';
     description: string;
     owner: number | null;
-    s3_uri: string;
+    storage_uri: string | null;
     metadata: DatasetMetadata;
   } | null = null;
 
@@ -121,7 +134,7 @@ export class DatasetForm implements OnInit {
     status: ['active' as DatasetStatus | ''],
     description: [''],
     owner: [{ value: null as number | null, disabled: true }],
-    s3_uri: ['', Validators.maxLength(1024)],
+    storage_uri: this.fb.control<string | null>('', [Validators.maxLength(2048), validStorageUri]),
     metadata_fields: this.metadataFields,
   });
 
@@ -186,6 +199,9 @@ export class DatasetForm implements OnInit {
     }
     if (control.hasError('maxlength')) {
       return `Máximo ${control.getError('maxlength').requiredLength} caracteres.`;
+    }
+    if (control.hasError('invalidStorageUri')) {
+      return 'Introduce una referencia HTTPS o s3:// válida.';
     }
     return 'Valor no válido.';
   }
@@ -256,8 +272,8 @@ export class DatasetForm implements OnInit {
     if (value.owner !== initial.owner) {
       payload.owner = value.owner;
     }
-    if (value.s3_uri !== initial.s3_uri) {
-      payload.storage = { s3_uri: textOrNull(value.s3_uri) };
+    if (value.storage_uri !== initial.storage_uri) {
+      payload.storage_uri = textOrNull(value.storage_uri);
     }
     const metadata = this.buildMetadata();
     if (!metadataValuesEqual(metadata, initial.metadata)) {
@@ -270,7 +286,8 @@ export class DatasetForm implements OnInit {
   private fillForm(dataset: DatasetDetail): void {
     const controls = this.form.controls;
     const description = dataset.description ?? '';
-    const s3Uri = dataset.storage.s3_uri ?? '';
+    const storageUri =
+      dataset.storage_uri !== undefined ? dataset.storage_uri : dataset.storage.s3_uri;
     const metadata = dataset.metadata ?? {};
 
     this.form.patchValue({
@@ -278,7 +295,7 @@ export class DatasetForm implements OnInit {
       type: dataset.type,
       status: dataset.status || '',
       description,
-      s3_uri: s3Uri,
+      storage_uri: storageUri,
     });
     controls.owner.setValue(dataset.owner?.id ?? null);
     this.metadataFields.clear();
@@ -292,7 +309,7 @@ export class DatasetForm implements OnInit {
       status: dataset.status || '',
       description,
       owner: dataset.owner?.id ?? null,
-      s3_uri: s3Uri,
+      storage_uri: storageUri,
       metadata,
     };
 
@@ -309,9 +326,7 @@ export class DatasetForm implements OnInit {
       status: value.status as DatasetStatus,
       description: textOrNull(value.description),
       owner: value.owner,
-      storage: {
-        s3_uri: textOrNull(value.s3_uri),
-      },
+      storage_uri: textOrNull(value.storage_uri),
     };
 
     if (this.metadataFields.length > 0) {
@@ -447,7 +462,9 @@ export class DatasetForm implements OnInit {
           this.metadataApiError.set(message);
         } else if (key === 'storage' && typeof messages === 'object' && !Array.isArray(messages)) {
           collect(messages as Record<string, unknown>, true);
-        } else if (key in this.form.controls && nested === (key === 's3_uri')) {
+        } else if (key === 's3_uri' && nested) {
+          fieldErrors.storage_uri = message;
+        } else if (key in this.form.controls) {
           fieldErrors[key as FieldName] = message;
         } else {
           generalErrors.push(message);

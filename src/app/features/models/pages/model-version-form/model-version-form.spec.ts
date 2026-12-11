@@ -168,28 +168,53 @@ describe('ModelVersionForm', () => {
     expect(component.errorFor('version_number')).toContain('Introduce un entero');
   });
 
-  it('should reject an invalid S3 URI', () => {
+  it('should accept an HTTPS artifact reference', () => {
     loadInitialData();
     fillRequired();
 
     component.form.controls.artifact_uri.setValue('https://example.com/model.bin');
-
     component.save();
 
-    expect(component.errorFor('artifact_uri')).toContain('referencia S3 válida');
-
-    http.expectNone(`/api/v1/models/${modelId}/versions/`);
+    const request = http.expectOne(`/api/v1/models/${modelId}/versions/`);
+    expect(request.request.body.artifact_uri).toBe('https://example.com/model.bin');
+    request.flush({ id: 'version-1' });
   });
 
-  it('should require the correct version segment in the URI', () => {
+  it('should accept an S3 prefix without a version segment', () => {
     loadInitialData();
     fillRequired();
 
     component.form.controls.version_number.setValue(2);
+    component.form.controls.artifact_uri.setValue('s3://biogestor-seed/models/aquavoice/model.bin');
 
     component.save();
 
-    expect(component.errorFor('artifact_uri')).toContain('Incluye el segmento v2');
+    const request = http.expectOne(`/api/v1/models/${modelId}/versions/`);
+    expect(request.request.body.artifact_uri).toBe(
+      's3://biogestor-seed/models/aquavoice/model.bin',
+    );
+    request.flush({ id: 'version-2' });
+  });
+
+  it('should reject invalid artifact reference schemes', () => {
+    loadInitialData();
+    fillRequired();
+
+    for (const reference of [
+      'javascript:alert(1)',
+      'data:text/plain,test',
+      'file:///tmp/model.bin',
+      'http://example.com/model.bin',
+      'https://user:password@example.com/model.bin',
+    ]) {
+      component.form.controls.artifact_uri.setValue(reference);
+      component.form.controls.artifact_uri.markAsTouched();
+      expect(component.form.controls.artifact_uri.errors).toEqual({ invalidArtifactUri: true });
+      expect(component.errorFor('artifact_uri')).toContain('referencia HTTPS o s3:// válida');
+    }
+
+    component.save();
+    http.expectNone(`/api/v1/models/${modelId}/versions/`);
   });
 
   it('should reject an invalid checksum', () => {

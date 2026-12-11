@@ -78,7 +78,7 @@
 
         <div class="field">
           <label for="artifact_uri">
-            URI de almacenamiento S3
+            Ubicación o referencia del artefacto
             <span class="required">*</span>
           </label>
 
@@ -87,7 +87,7 @@
             type="text"
             class="mono"
             formControlName="artifact_uri"
-            placeholder="s3://bucket/models/modelo/v1/model.bin"
+            placeholder="https://huggingface.co/... o s3://bucket/prefijo/model.bin"
             [class.invalid]="errorFor('artifact_uri')"
           />
 

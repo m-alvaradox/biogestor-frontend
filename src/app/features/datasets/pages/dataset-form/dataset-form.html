@@ -225,16 +225,16 @@
         <h2 id="storage-title">Ubicación / referencia</h2>
 
         <div class="field">
-          <label for="s3_uri">Ubicación o referencia</label>
+          <label for="storage_uri">Ubicación o referencia</label>
           <input
-            id="s3_uri"
+            id="storage_uri"
             type="text"
             class="mono"
-            formControlName="s3_uri"
-            placeholder="s3://biogestor/datasets/ejemplo/"
-            [class.invalid]="errorFor('s3_uri')"
+            formControlName="storage_uri"
+            placeholder="https://drive.google.com/... o s3://bucket/prefijo/"
+            [class.invalid]="errorFor('storage_uri')"
           />
-          @if (errorFor('s3_uri'); as message) {
+          @if (errorFor('storage_uri'); as message) {
             <p class="field-error">{{ message }}</p>
           }
         </div>

@@ -97,8 +97,8 @@ describe('DatasetService', () => {
       status: 'active',
       description: null,
       metadata: { species: 'Tilapia', samples: 12, active: true },
+      storage_uri: null,
       owner: 2,
-      storage: { s3_uri: null },
     };
     const created: DatasetCreated = {
       id: 9,
@@ -119,7 +119,7 @@ describe('DatasetService', () => {
 
   it('sends the changed fields of a dataset to the API', () => {
     const payload: DatasetUpdatePayload = {
-      storage: { s3_uri: 's3://biogestor/datasets/5/v2/' },
+      storage_uri: 's3://biogestor/datasets/5/v2/',
     };
     const updated: DatasetCreated = {
       id: 5,

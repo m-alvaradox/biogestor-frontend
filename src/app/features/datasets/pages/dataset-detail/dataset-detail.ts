@@ -4,6 +4,7 @@ import { Component, OnInit, computed, inject, input, signal } from '@angular/cor
 import { Router, RouterLink } from '@angular/router';
 import { FileSizePipe } from '../../../../shared/pipes/file-size/file-size';
 import { ConfirmDialog } from '../../../../shared/ui/confirm-dialog/confirm-dialog';
+import { ExternalReference } from '../../../../shared/ui/external-reference/external-reference';
 import { ModelStatusBadge } from '../../../models/components/model-status-badge/model-status-badge';
 import { DATASET_USAGE_LABELS, versionLabel } from '../../../models/models/ml-model-labels';
 import { UserService } from '../../../users/services/user';
@@ -49,6 +50,7 @@ export function shortChecksum(checksum: string): string {
     RouterLink,
     FileSizePipe,
     ConfirmDialog,
+    ExternalReference,
     DatasetStatusBadge,
     DatasetTypeBadge,
     ModelStatusBadge,
@@ -91,6 +93,10 @@ export class DatasetDetailPage implements OnInit {
   readonly versionLabel = versionLabel;
   readonly usageText = usageText;
   readonly shortChecksum = shortChecksum;
+
+  reference(dataset: DatasetDetail): string | null {
+    return dataset.storage_uri !== undefined ? dataset.storage_uri : dataset.storage.s3_uri;
+  }
 
   readonly metadataEntries = computed(() =>
     Object.entries(this.dataset()?.metadata ?? {}).map(([key, value]) => ({

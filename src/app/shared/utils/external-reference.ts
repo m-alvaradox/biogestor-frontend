@@ -1,0 +1,93 @@
+import { ipAddress } from './ip-address';
+
+export type ExternalReferenceKind = 'https' | 's3' | 'invalid';
+
+const S3_BUCKET = /^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/;
+const S3_KEY_SEGMENT = /^[A-Za-z0-9._~-]+$/;
+const IPV4 = /^[0-9]+(?:\.[0-9]+){3}$/;
+const RESERVED_PREFIXES = ['xn--', 'sthree-', 'amzn-s3-demo-'];
+const RESERVED_SUFFIXES = ['-s3alias', '--ol-s3', '.mrap', '--x-s3', '--table-s3'];
+
+function validS3Reference(value: string): boolean {
+  if (!value.startsWith('s3://')) {
+    return false;
+  }
+
+  const [bucket, separator, key] =
+    value
+      .slice(5)
+      .match(/^([^/]+)(\/)(.*)$/)
+      ?.slice(1) ?? [];
+
+  if (
+    !bucket ||
+    !separator ||
+    !key ||
+    !S3_BUCKET.test(bucket) ||
+    bucket.includes('..') ||
+    IPV4.test(bucket) ||
+    RESERVED_PREFIXES.some((prefix) => bucket.startsWith(prefix)) ||
+    RESERVED_SUFFIXES.some((suffix) => bucket.endsWith(suffix)) ||
+    key.length > 1024 ||
+    key.includes('//')
+  ) {
+    return false;
+  }
+
+  return key
+    .replace(/\/$/, '')
+    .split('/')
+    .every((segment) => S3_KEY_SEGMENT.test(segment) && !['.', '..'].includes(segment));
+}
+
+function validHttpsReference(value: string): boolean {
+  if (!value.startsWith('https://')) {
+    return false;
+  }
+
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return false;
+  }
+
+  if (
+    url.protocol !== 'https:' ||
+    !url.hostname ||
+    url.username ||
+    url.password ||
+    (url.port !== '' &&
+      (!/^\d+$/.test(url.port) || Number(url.port) < 1 || Number(url.port) > 65535)) ||
+    value.includes('\\') ||
+    [...value].some((character) => /\s/.test(character) || character.charCodeAt(0) < 32)
+  ) {
+    return false;
+  }
+
+  const hostname = url.hostname.replace(/\.$/, '');
+  if (!ipAddress(hostname)) {
+    const labels = hostname.split('.');
+    if (
+      labels.length < 2 ||
+      labels.some(
+        (label) =>
+          !label || label.length > 63 || !/^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?$/.test(label),
+      )
+    ) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+export function classifyExternalReference(value: string): ExternalReferenceKind {
+  if (validHttpsReference(value)) {
+    return 'https';
+  }
+  if (validS3Reference(value)) {
+    return 's3';
+  }
+  return 'invalid';
+}
