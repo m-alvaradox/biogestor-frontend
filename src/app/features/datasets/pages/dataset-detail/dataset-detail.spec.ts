@@ -497,6 +497,71 @@ describe('DatasetDetailPage', () => {
       return buttons.find((item) => item.textContent?.trim() === label)!;
     }
 
+    it('shows migrated catalog labels, both historical snapshots and their exact linked usages', () => {
+      open('5');
+      http.expectOne('/api/v1/datasets/5/').flush({
+        ...audioDataset,
+        name: 'Grabaciones históricas',
+        type_name: 'Audio',
+        status_name: 'Procesando',
+        metadata: {
+          species: 'Etiqueta anterior',
+          legacy_species: 'Tilapia',
+          samples: [1, false, null],
+        },
+      });
+      const first = {
+        ...versionsPage.items[0],
+        id: 'ab54e8e4-187a-4222-8222-e5bee2e3b5dc',
+        version_number: 1,
+        version_label: 'v1',
+      };
+      const second = {
+        ...first,
+        id: 'ab54e8e4-187a-4222-8222-e5bee2e3b5dd',
+        version_number: 2,
+        version_label: 'v2',
+        checksum: '2'.repeat(64),
+      };
+      versionsRequest().flush({ items: [second, first], next_cursor: null });
+      linkedRequest().flush({
+        items: [
+          {
+            ...linkedPage.items[0],
+            version_label: '2.1.0',
+            dataset_usages: [
+              {
+                dataset_version_id: first.id,
+                dataset_version_number: first.version_number,
+                dataset_version_label: first.version_label,
+                usage_type: 'training',
+              },
+              {
+                dataset_version_id: second.id,
+                dataset_version_number: second.version_number,
+                dataset_version_label: second.version_label,
+                usage_type: 'validation',
+              },
+            ],
+          },
+        ],
+        next_cursor: null,
+      });
+      usersRequest().flush([]);
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.textContent).toContain('Procesando');
+      expect(fixture.nativeElement.textContent).toContain('Etiqueta anterior');
+      expect(fixture.nativeElement.textContent).toContain('Tilapia');
+      expect(rows('Historial de versiones').map((row) => row[0])).toEqual(['v2', 'v1']);
+      expect(rows('Historial de versiones')[0][4]).toBe('222222222222…');
+      expect(rows('Modelos vinculados')[0].slice(1, 4)).toEqual([
+        '2.1.0',
+        'Aprobado',
+        'Entrenamiento (v1) · Validación (v2)',
+      ]);
+    });
+
     it('should show the version history with who registered each version', () => {
       load();
       versionsRequest().flush(versionsPage);
