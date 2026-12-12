@@ -87,6 +87,7 @@ El frontend utiliza los siguientes endpoints principales:
 | `POST`         | `/api/v1/models/`                           | Crea un modelo                              |
 | `GET`          | `/api/v1/models/:id/`                       | Obtiene un modelo                           |
 | `PATCH`        | `/api/v1/models/:id/`                       | Actualiza un modelo                         |
+| `DELETE`       | `/api/v1/models/:id/`                       | Elimina un modelo sin versiones registradas |
 | `GET`          | `/api/v1/models/:id/versions/`              | Lista las versiones de un modelo            |
 | `POST`         | `/api/v1/models/:id/versions/`              | Registra una versión de modelo              |
 | `DELETE`       | `/api/v1/models/:id/versions/:versionId/`   | Elimina una versión sin vínculos            |
@@ -209,7 +210,8 @@ La página `/models/:id` obtiene `GET /api/v1/models/:id/` y el historial con `G
 - El historial muestra versión, algoritmo, estado, fecha, métricas y uso de datasets por tipo.
 - Envía el filtro `status_id` y lo conserva al cargar más versiones.
 - Permite eliminar con confirmación las versiones sin vínculos. Las versiones vinculadas permanecen disponibles en el historial.
-- El administrador puede acceder a las acciones “Editar modelo” y “Nueva versión”.
+- El administrador puede acceder a “Editar modelo”, “Eliminar modelo” y “Nueva versión”.
+- “Eliminar modelo” pide confirmación y vuelve al catálogo al completar el borrado. Si el modelo tiene versiones registradas, la API devuelve `409`, la pantalla explica el bloqueo y se conservan el modelo y sus versiones.
 - Incluye estados de carga, no encontrado y error con reintento, tanto para el modelo como para el historial.
 
 ## Registro y edición de modelos
@@ -255,7 +257,7 @@ Después de registrar una versión, se navega al detalle del modelo para consult
 
 ## Permisos de gestión de modelos
 
-Las acciones de registro, edición y creación de versiones se muestran únicamente cuando `AuthService.canManageModels()` identifica el rol `administrator`.
+Las acciones de registro, edición, eliminación de modelos y creación de versiones se muestran únicamente cuando `AuthService.canManageModels()` identifica el rol `administrator`.
 
 Las tres rutas de escritura utilizan `modelManagementGuard`, que redirige a `/login` si no hay sesión o a `/models` si el perfil no tiene permiso. La autorización efectiva se verifica en el backend; las restricciones del frontend complementan ese control.
 
