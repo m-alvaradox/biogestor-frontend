@@ -28,9 +28,22 @@
       <div class="header-actions">
         @if (canManageModels()) {
           <a [routerLink]="['/models', model.id, 'edit']" class="btn-secondary"> Editar modelo </a>
+          <button type="button" class="btn-danger" (click)="askDeleteModel()">
+            Eliminar modelo
+          </button>
         }
       </div>
     </header>
+
+    <app-confirm-dialog
+      [open]="confirmingDelete()"
+      title="Eliminar modelo"
+      [message]="'¿Eliminar «' + model.name + '»? Esta acción no se puede deshacer.'"
+      [busy]="deletingModel()"
+      [error]="modelDeleteError()"
+      (confirmed)="confirmDeleteModel()"
+      (cancelled)="confirmingDelete.set(false)"
+    />
 
     <section class="card detail-card" aria-labelledby="info-title">
       <h2 id="info-title">Información general</h2>

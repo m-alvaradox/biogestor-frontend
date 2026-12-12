@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { signal } from '@angular/core';
 
 import { MlModel, ModelVersionPage } from '../../models/ml-model';
@@ -200,6 +200,7 @@ describe('ModelDetail', () => {
     respondVersions(versionPage(null, []));
 
     expect(link('Editar modelo')).toBeUndefined();
+    expect(button('Eliminar modelo')).toBeUndefined();
     expect(link('+ Nueva versión')).toBeUndefined();
   });
 
@@ -211,6 +212,32 @@ describe('ModelDetail', () => {
 
     expect(link('Editar modelo')?.getAttribute('href')).toBe(`/models/${MODEL_ID}/edit`);
     expect(link('+ Nueva versión')?.getAttribute('href')).toBe(`/models/${MODEL_ID}/versions/new`);
+  });
+
+  it('should confirm deletion and return to the model catalog after success', () => {
+    canManageModels.set(true);
+    respondModel();
+    respondVersions(versionPage(null, []));
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    button('Eliminar modelo')!.click();
+    fixture.detectChanges();
+    button('Eliminar')!.click();
+    const request = http.expectOne(MODEL_URL);
+    expect(request.request.method).toBe('DELETE');
+    request.flush(null, { status: 204, statusText: 'No Content' });
+    expect(navigate).toHaveBeenCalledWith(['/models']);
+  });
+
+  it('should explain why a model with versions cannot be deleted', () => {
+    canManageModels.set(true);
+    respondModel();
+    respondVersions(versionPage(null, [1]));
+    button('Eliminar modelo')!.click();
+    fixture.detectChanges();
+    button('Eliminar')!.click();
+    http.expectOne(MODEL_URL).flush(null, { status: 409, statusText: 'Conflict' });
+    fixture.detectChanges();
+    expect(text()).toContain('El modelo tiene versiones registradas y no se puede eliminar.');
   });
 
   it('should show placeholders for the omitted optional fields', () => {

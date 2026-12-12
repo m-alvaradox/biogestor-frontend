@@ -1,7 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { UserService } from '../../../users/services/user';
 import { ModelStatusBadge } from '../../components/model-status-badge/model-status-badge';
 import { MlModel, ModelCatalogEntry, ModelVersion } from '../../models/ml-model';
@@ -27,6 +27,7 @@ import { versionDeleteError } from '../../../../shared/utils/version-delete-erro
 })
 export class ModelDetail implements OnInit {
   private readonly modelService = inject(MlModelService);
+  private readonly router = inject(Router);
   private readonly userService = inject(UserService);
   private readonly authService = inject(AuthService);
 
@@ -39,6 +40,9 @@ export class ModelDetail implements OnInit {
   readonly loading = signal(false);
   readonly notFound = signal(false);
   readonly error = signal('');
+  readonly confirmingDelete = signal(false);
+  readonly deletingModel = signal(false);
+  readonly modelDeleteError = signal('');
 
   readonly versions = signal<ModelVersion[]>([]);
   readonly nextCursor = signal<string | null>(null);
@@ -67,6 +71,32 @@ export class ModelDetail implements OnInit {
     this.modelService.listCatalog('model_status').subscribe({
       next: (entries) => this.statuses.set(entries),
       error: () => this.statuses.set([]),
+    });
+  }
+
+  askDeleteModel(): void {
+    this.modelDeleteError.set('');
+    this.confirmingDelete.set(true);
+  }
+
+  confirmDeleteModel(): void {
+    const model = this.model();
+    if (!model || !this.canManageModels() || this.deletingModel()) {
+      return;
+    }
+
+    this.deletingModel.set(true);
+    this.modelDeleteError.set('');
+    this.modelService.delete(model.id).subscribe({
+      next: () => void this.router.navigate(['/models']),
+      error: (response: HttpErrorResponse) => {
+        this.deletingModel.set(false);
+        this.modelDeleteError.set(
+          response.status === 409
+            ? 'El modelo tiene versiones registradas y no se puede eliminar.'
+            : loadErrorMessage(response, 'No se pudo eliminar el modelo.'),
+        );
+      },
     });
   }
 

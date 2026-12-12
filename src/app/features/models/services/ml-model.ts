@@ -78,6 +78,10 @@ export class MlModelService {
     return this.http.patch<MlModel>(`${MODELS_URL}${id}/`, payload);
   }
 
+  delete(id: string): Observable<void> {
+    return this.http.delete<void>(`${MODELS_URL}${id}/`);
+  }
+
   listVersions(
     id: string,
     options: { statusId?: string; status?: ModelVersionStatus; cursor?: string } = {},
