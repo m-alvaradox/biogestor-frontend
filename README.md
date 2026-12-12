@@ -68,29 +68,29 @@ Para revisar el contrato de la API, abre Swagger UI en `http://localhost:8080/ap
 
 El frontend utiliza los siguientes endpoints principales:
 
-| Método   | Endpoint                         | Uso                               |
-| -------- | -------------------------------- | --------------------------------- |
-| `GET`    | `/api/v1/auth/csrf/`             | Inicializa la protección CSRF     |
-| `POST`   | `/api/v1/auth/login/`            | Inicia sesión                     |
-| `POST`   | `/api/v1/auth/logout/`           | Cierra sesión                     |
-| `GET`    | `/api/v1/datasets/`              | Lista datasets                    |
-| `POST`   | `/api/v1/datasets/`              | Crea un dataset                   |
-| `GET`    | `/api/v1/datasets/:id/`          | Obtiene un dataset                |
-| `GET`    | `/api/v1/datasets/:id/versions/` | Lista versiones de un dataset     |
-| `POST`   | `/api/v1/datasets/:id/versions/` | Registra una versión de dataset   |
-| `DELETE` | `/api/v1/datasets/:id/versions/:versionId/` | Elimina una versión sin vínculos |
-| `GET`    | `/api/v1/datasets/:id/models/`   | Lista modelos que usan un dataset |
-| `PATCH`  | `/api/v1/datasets/:id/`          | Actualiza un dataset              |
-| `DELETE` | `/api/v1/datasets/:id/`          | Elimina un dataset                |
-| `GET`    | `/api/v1/users/`                 | Lista investigadores disponibles  |
-| `GET`    | `/api/v1/models/`                | Lista modelos                     |
-| `POST`   | `/api/v1/models/`                | Crea un modelo                    |
-| `GET`    | `/api/v1/models/:id/`            | Obtiene un modelo                 |
-| `PATCH`  | `/api/v1/models/:id/`            | Actualiza un modelo               |
-| `GET`    | `/api/v1/models/:id/versions/`   | Lista las versiones de un modelo  |
-| `POST`   | `/api/v1/models/:id/versions/`   | Registra una versión de modelo    |
-| `DELETE` | `/api/v1/models/:id/versions/:versionId/` | Elimina una versión sin vínculos |
-| `GET` y `POST` | `/api/v1/catalogs/:category/` | Consulta y creación contextual de etiquetas |
+| Método         | Endpoint                                    | Uso                                         |
+| -------------- | ------------------------------------------- | ------------------------------------------- |
+| `GET`          | `/api/v1/auth/csrf/`                        | Inicializa la protección CSRF               |
+| `POST`         | `/api/v1/auth/login/`                       | Inicia sesión                               |
+| `POST`         | `/api/v1/auth/logout/`                      | Cierra sesión                               |
+| `GET`          | `/api/v1/datasets/`                         | Lista datasets                              |
+| `POST`         | `/api/v1/datasets/`                         | Crea un dataset                             |
+| `GET`          | `/api/v1/datasets/:id/`                     | Obtiene un dataset                          |
+| `GET`          | `/api/v1/datasets/:id/versions/`            | Lista versiones de un dataset               |
+| `POST`         | `/api/v1/datasets/:id/versions/`            | Registra una versión de dataset             |
+| `DELETE`       | `/api/v1/datasets/:id/versions/:versionId/` | Elimina una versión sin vínculos            |
+| `GET`          | `/api/v1/datasets/:id/models/`              | Lista modelos que usan un dataset           |
+| `PATCH`        | `/api/v1/datasets/:id/`                     | Actualiza un dataset                        |
+| `DELETE`       | `/api/v1/datasets/:id/`                     | Elimina un dataset                          |
+| `GET`          | `/api/v1/users/`                            | Lista investigadores disponibles            |
+| `GET`          | `/api/v1/models/`                           | Lista modelos                               |
+| `POST`         | `/api/v1/models/`                           | Crea un modelo                              |
+| `GET`          | `/api/v1/models/:id/`                       | Obtiene un modelo                           |
+| `PATCH`        | `/api/v1/models/:id/`                       | Actualiza un modelo                         |
+| `GET`          | `/api/v1/models/:id/versions/`              | Lista las versiones de un modelo            |
+| `POST`         | `/api/v1/models/:id/versions/`              | Registra una versión de modelo              |
+| `DELETE`       | `/api/v1/models/:id/versions/:versionId/`   | Elimina una versión sin vínculos            |
+| `GET` y `POST` | `/api/v1/catalogs/:category/`               | Consulta y creación contextual de etiquetas |
 
 ## Autenticación
 
