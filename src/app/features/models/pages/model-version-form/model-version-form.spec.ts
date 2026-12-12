@@ -13,6 +13,7 @@ describe('ModelVersionForm', () => {
 
   const modelId = '6f1c2a4e-8b1d-4c3a-9e2f-1a2b3c4d5e6f';
   const datasetVersionId = 'ab54e8e4-187a-4222-8222-e5bee2e3b5dc';
+  const statusId = 'c73a2146-d0ea-482a-a648-6f64171294c5';
 
   const model = {
     id: modelId,
@@ -35,6 +36,7 @@ describe('ModelVersionForm', () => {
     id: datasetVersionId,
     dataset_id: 42,
     version_number: 1,
+    version_label: 'dataset-v1',
     storage_uri: 's3://biogestor-seed/datasets/42/v1/manifest.json',
     checksum: 'b'.repeat(64),
     metadata: {},
@@ -59,6 +61,9 @@ describe('ModelVersionForm', () => {
 
     fixture.componentRef.setInput('id', modelId);
     fixture.detectChanges();
+    http.expectOne('/api/v1/catalogs/model_status/?include_inactive=false').flush({
+      items: [{ id: statusId, name: 'En revisión', is_active: true }],
+    });
   });
 
   afterEach(() => {
@@ -103,7 +108,7 @@ describe('ModelVersionForm', () => {
 
   function fillRequired(): void {
     component.form.patchValue({
-      version_number: 1,
+      version_label: 'revision-diciembre',
       artifact_uri: artifactUri,
       checksum: 'a'.repeat(64),
     });
@@ -146,6 +151,11 @@ describe('ModelVersionForm', () => {
     const usage = component.usages.at(0);
 
     expect(component.usageState(usage)?.versions).toEqual([datasetVersion]);
+    const options = Array.from(
+      fixture.nativeElement.querySelectorAll(`#version-0 option`),
+    ) as HTMLOptionElement[];
+    expect(options[1].textContent?.trim()).toBe('dataset-v1');
+    expect(options[1].value).toBe(datasetVersionId);
   });
 
   it('should reject an empty form', () => {
@@ -154,42 +164,75 @@ describe('ModelVersionForm', () => {
     component.save();
 
     expect(component.form.invalid).toBe(true);
-    expect(component.errorFor('version_number')).toBe('Este campo es obligatorio.');
+    expect(component.errorFor('version_label')).toBe('Este campo es obligatorio.');
 
     http.expectNone(`/api/v1/models/${modelId}/versions/`);
   });
 
-  it('should reject an invalid version number', () => {
+  it('should reject an empty or overlong version label', () => {
     loadInitialData();
 
-    component.form.controls.version_number.setValue(1.5);
+    component.form.controls.version_label.setValue('   ');
     component.save();
 
-    expect(component.errorFor('version_number')).toContain('Introduce un entero');
+    expect(component.errorFor('version_label')).toBe('Este campo es obligatorio.');
+
+    component.form.controls.version_label.setValue('a'.repeat(101));
+    component.save();
+
+    expect(component.errorFor('version_label')).toContain('máximo 100');
+
+    component.form.controls.version_label.setValue(`  ${'a'.repeat(100)}  `);
+    expect(component.form.controls.version_label.valid).toBe(true);
   });
 
-  it('should reject an invalid S3 URI', () => {
+  it('should accept an HTTPS artifact reference', () => {
     loadInitialData();
     fillRequired();
 
     component.form.controls.artifact_uri.setValue('https://example.com/model.bin');
-
     component.save();
 
-    expect(component.errorFor('artifact_uri')).toContain('referencia S3 válida');
-
-    http.expectNone(`/api/v1/models/${modelId}/versions/`);
+    const request = http.expectOne(`/api/v1/models/${modelId}/versions/`);
+    expect(request.request.body.artifact_uri).toBe('https://example.com/model.bin');
+    request.flush({ id: 'version-1' });
   });
 
-  it('should require the correct version segment in the URI', () => {
+  it('should accept an S3 prefix without a version segment', () => {
     loadInitialData();
     fillRequired();
 
-    component.form.controls.version_number.setValue(2);
+    component.form.controls.version_label.setValue('revision-2');
+    component.form.controls.artifact_uri.setValue('s3://biogestor-seed/models/aquavoice/model.bin');
 
     component.save();
 
-    expect(component.errorFor('artifact_uri')).toContain('Incluye el segmento v2');
+    const request = http.expectOne(`/api/v1/models/${modelId}/versions/`);
+    expect(request.request.body.artifact_uri).toBe(
+      's3://biogestor-seed/models/aquavoice/model.bin',
+    );
+    request.flush({ id: 'version-2' });
+  });
+
+  it('should reject invalid artifact reference schemes', () => {
+    loadInitialData();
+    fillRequired();
+
+    for (const reference of [
+      'javascript:alert(1)',
+      'data:text/plain,test',
+      'file:///tmp/model.bin',
+      'http://example.com/model.bin',
+      'https://user:password@example.com/model.bin',
+    ]) {
+      component.form.controls.artifact_uri.setValue(reference);
+      component.form.controls.artifact_uri.markAsTouched();
+      expect(component.form.controls.artifact_uri.invalid).toBe(true);
+      expect(component.errorFor('artifact_uri')).toContain('referencia HTTPS o s3:// válida');
+    }
+
+    component.save();
+    http.expectNone(`/api/v1/models/${modelId}/versions/`);
   });
 
   it('should reject an invalid checksum', () => {
@@ -201,6 +244,27 @@ describe('ModelVersionForm', () => {
     component.save();
 
     expect(component.errorFor('checksum')).toContain('64 caracteres');
+  });
+
+  it('should omit an empty checksum from the request', () => {
+    loadInitialData();
+    fillRequired();
+
+    component.form.controls.checksum.setValue('');
+    component.save();
+
+    const request = expectVersionRequest();
+    expect(request.request.body).not.toHaveProperty('checksum');
+    request.flush({ id: 'new-version-uuid' });
+  });
+
+  it('should send a valid checksum when provided', () => {
+    loadInitialData();
+    fillRequired();
+
+    component.save();
+
+    expect(expectVersionRequest().request.body.checksum).toBe('a'.repeat(64));
   });
 
   it('should require at least one training dataset', () => {
@@ -243,7 +307,7 @@ describe('ModelVersionForm', () => {
     expect(request.request.method).toBe('POST');
 
     expect(request.request.body).toEqual({
-      version_number: 1,
+      version_label: 'revision-diciembre',
       artifact_uri: artifactUri,
       checksum: 'a'.repeat(64),
       dataset_usages: [
@@ -273,6 +337,40 @@ describe('ModelVersionForm', () => {
     requests[0].flush({ id: 'new-version-uuid' });
   });
 
+  it('should send the selected status UUID, algorithm and exact dataset version UUID', () => {
+    loadInitialData();
+    fillRequired();
+    fixture.detectChanges();
+    const select: HTMLSelectElement = fixture.nativeElement.querySelector('#status_id');
+    expect(select.options[1].text).toBe('En revisión');
+    select.value = statusId;
+    select.dispatchEvent(new Event('change'));
+    component.form.controls.algorithm.setValue('  Regresión logística  ');
+    component.form.controls.checksum.setValue('');
+
+    component.save();
+
+    const request = expectVersionRequest();
+    expect(request.request.body).toEqual({
+      version_label: 'revision-diciembre',
+      artifact_uri: artifactUri,
+      algorithm: 'Regresión logística',
+      status_id: statusId,
+      dataset_usages: [{ dataset_version_id: datasetVersionId, usage_type: 'training' }],
+    });
+    request.flush({ id: 'new-version-uuid' });
+  });
+
+  it('should reject an algorithm over 160 characters', () => {
+    loadInitialData();
+    fillRequired();
+    component.form.controls.algorithm.setValue('a'.repeat(161));
+    component.save();
+
+    expect(component.errorFor('algorithm')).toContain('160');
+    http.expectNone(`/api/v1/models/${modelId}/versions/`);
+  });
+
   it('should handle duplicate version conflicts', () => {
     loadInitialData();
     fillRequired();
@@ -280,13 +378,14 @@ describe('ModelVersionForm', () => {
     component.save();
 
     expectVersionRequest().flush(
-      { detail: 'Número duplicado.' },
+      { detail: 'La etiqueta de versión ya está registrada en este modelo.' },
       { status: 409, statusText: 'Conflict' },
     );
 
-    expect(component.errorFor('version_number')).toContain('ya existe');
+    expect(component.errorFor('version_label')).toContain('ya está registrada');
 
     expect(component.saving()).toBe(false);
+    expect(component.form.controls.version_label.value).toBe('revision-diciembre');
   });
 
   it('should display nested validation errors', () => {
@@ -309,6 +408,27 @@ describe('ModelVersionForm', () => {
     );
 
     expect(component.usageError(0, 'dataset_version_id')).toBe('La versión indicada no existe.');
+  });
+
+  it('should display checksum API errors beside the field', () => {
+    loadInitialData();
+    fillRequired();
+
+    component.save();
+
+    expectVersionRequest().flush(
+      {
+        detail: 'Error de validación.',
+        errors: [
+          { field: '/checksum', message: 'Checksum inválido.' },
+          { field: '/artifact_uri', message: 'Referencia inválida.' },
+        ],
+      },
+      { status: 400, statusText: 'Bad Request' },
+    );
+
+    expect(component.errorFor('checksum')).toBe('Checksum inválido.');
+    expect(component.errorFor('artifact_uri')).toBe('Referencia inválida.');
   });
 
   it('should handle permission errors', () => {

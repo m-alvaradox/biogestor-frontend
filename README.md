@@ -41,21 +41,22 @@ El archivo `proxy.conf.json` redirige las solicitudes `/api/**` al backend en `h
 
 ## Rutas disponibles
 
-| Ruta                                                                      | Pantalla                                                          |
-| ------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| `/login`                                                                  | Inicio de sesión                                                  |
-| `/dashboard`                                                              | Panel principal                                                   |
-| `/datasets`                                                               | Catálogo de datasets                                              |
-| `/datasets/new`                                                           | Registro de un dataset                                            |
-| `/datasets/:id`                                                           | Detalle de un dataset                                             |
-| `/datasets/:id/edit`                                                      | Edición de un dataset                                             |
-| `/models`                                                                 | Catálogo de modelos                                               |
-| `/models/new`                                                             | Registro de un modelo                                             |
-| `/models/:id`                                                             | Detalle de un modelo                                              |
-| `/models/:id/edit`                                                        | Edición de un modelo                                              |
-| `/models/:id/versions/new`                                                | Registro de una versión de modelo                                 |
-| `/integrations`                                                           | Prueba de integración del Sprint 0 (`/integration` redirige aquí) |
-| `/model-versions`, `/experiments`, `/observations`, `/users`, `/settings` | Módulos provisionales                                             |
+| Ruta                                  | Pantalla                                                          |
+| ------------------------------------- | ----------------------------------------------------------------- |
+| `/login`                              | Inicio de sesión                                                  |
+| `/dashboard`                          | Panel principal                                                   |
+| `/datasets`                           | Catálogo de datasets                                              |
+| `/datasets/new`                       | Registro de un dataset                                            |
+| `/datasets/:id`                       | Detalle de un dataset                                             |
+| `/datasets/:id/edit`                  | Edición de un dataset                                             |
+| `/datasets/:id/versions/new`          | Registro de una versión de dataset                                |
+| `/models`                             | Catálogo de modelos                                               |
+| `/models/new`                         | Registro de un modelo                                             |
+| `/models/:id`                         | Detalle de un modelo                                              |
+| `/models/:id/edit`                    | Edición de un modelo                                              |
+| `/models/:id/versions/new`            | Registro de una versión de modelo                                 |
+| `/integrations`                       | Prueba de integración del Sprint 0 (`/integration` redirige aquí) |
+| `/experiments`, `/users`, `/settings` | Módulos provisionales                                             |
 
 La ruta `/` redirige a `/dashboard`. Las rutas desconocidas también redirigen al dashboard.
 
@@ -63,27 +64,33 @@ La ruta `/` redirige a `/dashboard`. Las rutas desconocidas también redirigen a
 
 Las funcionalidades que dependen de Django requieren el backend activo en el puerto `8080`.
 
+Para revisar el contrato de la API, abre Swagger UI en `http://localhost:8080/api/v1/docs/` o consulta el esquema en `/api/v1/schema/`.
+
 El frontend utiliza los siguientes endpoints principales:
 
-| Método   | Endpoint                         | Uso                               |
-| -------- | -------------------------------- | --------------------------------- |
-| `GET`    | `/api/v1/auth/csrf/`             | Inicializa la protección CSRF     |
-| `POST`   | `/api/v1/auth/login/`            | Inicia sesión                     |
-| `POST`   | `/api/v1/auth/logout/`           | Cierra sesión                     |
-| `GET`    | `/api/v1/datasets/`              | Lista datasets                    |
-| `POST`   | `/api/v1/datasets/`              | Crea un dataset                   |
-| `GET`    | `/api/v1/datasets/:id/`          | Obtiene un dataset                |
-| `GET`    | `/api/v1/datasets/:id/versions/` | Lista versiones de un dataset     |
-| `GET`    | `/api/v1/datasets/:id/models/`   | Lista modelos que usan un dataset |
-| `PATCH`  | `/api/v1/datasets/:id/`          | Actualiza un dataset              |
-| `DELETE` | `/api/v1/datasets/:id/`          | Elimina un dataset                |
-| `GET`    | `/api/v1/users/`                 | Lista investigadores disponibles  |
-| `GET`    | `/api/v1/models/`                | Lista modelos                     |
-| `POST`   | `/api/v1/models/`                | Crea un modelo                    |
-| `GET`    | `/api/v1/models/:id/`            | Obtiene un modelo                 |
-| `PATCH`  | `/api/v1/models/:id/`            | Actualiza un modelo               |
-| `GET`    | `/api/v1/models/:id/versions/`   | Lista las versiones de un modelo  |
-| `POST`   | `/api/v1/models/:id/versions/`   | Registra una versión de modelo    |
+| Método         | Endpoint                                    | Uso                                         |
+| -------------- | ------------------------------------------- | ------------------------------------------- |
+| `GET`          | `/api/v1/auth/csrf/`                        | Inicializa la protección CSRF               |
+| `POST`         | `/api/v1/auth/login/`                       | Inicia sesión                               |
+| `POST`         | `/api/v1/auth/logout/`                      | Cierra sesión                               |
+| `GET`          | `/api/v1/datasets/`                         | Lista datasets                              |
+| `POST`         | `/api/v1/datasets/`                         | Crea un dataset                             |
+| `GET`          | `/api/v1/datasets/:id/`                     | Obtiene un dataset                          |
+| `GET`          | `/api/v1/datasets/:id/versions/`            | Lista versiones de un dataset               |
+| `POST`         | `/api/v1/datasets/:id/versions/`            | Registra una versión de dataset             |
+| `DELETE`       | `/api/v1/datasets/:id/versions/:versionId/` | Elimina una versión sin vínculos            |
+| `GET`          | `/api/v1/datasets/:id/models/`              | Lista modelos que usan un dataset           |
+| `PATCH`        | `/api/v1/datasets/:id/`                     | Actualiza un dataset                        |
+| `DELETE`       | `/api/v1/datasets/:id/`                     | Elimina un dataset                          |
+| `GET`          | `/api/v1/users/`                            | Lista investigadores disponibles            |
+| `GET`          | `/api/v1/models/`                           | Lista modelos                               |
+| `POST`         | `/api/v1/models/`                           | Crea un modelo                              |
+| `GET`          | `/api/v1/models/:id/`                       | Obtiene un modelo                           |
+| `PATCH`        | `/api/v1/models/:id/`                       | Actualiza un modelo                         |
+| `GET`          | `/api/v1/models/:id/versions/`              | Lista las versiones de un modelo            |
+| `POST`         | `/api/v1/models/:id/versions/`              | Registra una versión de modelo              |
+| `DELETE`       | `/api/v1/models/:id/versions/:versionId/`   | Elimina una versión sin vínculos            |
+| `GET` y `POST` | `/api/v1/catalogs/:category/`               | Consulta y creación contextual de etiquetas |
 
 ## Autenticación
 
@@ -151,10 +158,9 @@ Las rutas `/datasets/new` y `/datasets/:id/edit` usan `DatasetForm` y Reactive F
 
 - Permite registrar o modificar información básica y metadatos.
 - Carga la lista de investigadores activos mediante `/api/v1/users/`.
-- Genera campos específicos según el tipo de dataset.
-- Permite agregar campos adicionales como pares clave/valor.
-- Permite definir ubicación S3, formato, tamaño y cantidad de archivos.
-- Valida campos obligatorios, longitudes, fechas futuras y valores numéricos negativos.
+- Consume los catálogos de tipo y estado. La creación contextual de etiquetas requiere permiso.
+- Admite metadatos personalizados de texto, número, booleano, lista, objeto, nulo, fecha y fecha y hora. Los valores históricos conservan su tipo original. Fecha y hora requiere un desfase explícito o `Z`.
+- Acepta una referencia externa HTTPS o S3 y muestra los errores de validación del formulario.
 - Muestra errores de validación devueltos por la API.
 - Crea con `POST /api/v1/datasets/` y actualiza con `PATCH /api/v1/datasets/:id/`.
 
@@ -165,12 +171,12 @@ Después de crear o actualizar, el usuario es redirigido al detalle del dataset.
 La página `/datasets/:id` obtiene `GET /api/v1/datasets/:id/`, el historial con `GET /api/v1/datasets/:id/versions/` y los modelos vinculados con `GET /api/v1/datasets/:id/models/`.
 
 - Muestra nombre, tipo, estado, investigador y fecha de registro.
-- Muestra especie, granja, piscina, fecha de captura y metadatos específicos.
-- Muestra ubicación S3, formato, tamaño formateado y cantidad de archivos.
+- Muestra la descripción y los metadatos personalizados, incluidos los valores históricos migrados.
+- En **Almacenamiento** muestra únicamente **Ubicación / referencia**. Los enlaces HTTPS válidos se pueden abrir y las referencias S3 se pueden copiar.
 - Permite editar y eliminar el dataset.
 - Incluye estados de carga, no encontrado, error con reintento y detalle.
 - Los valores `null` o vacíos se muestran como “—”; un valor numérico `0` se conserva.
-- El historial de versiones muestra número de versión, fecha de registro, quién la registró, ubicación S3 y checksum abreviado. El nombre se obtiene de `/api/v1/users/` a partir de `created_by_id`; si no está disponible se muestra “—”.
+- El historial muestra la etiqueta exacta de la versión, fecha de registro, responsable, referencia y checksum cuando existe. Los administradores pueden eliminar versiones sin vínculos con confirmación. Si aparece un vínculo antes de confirmar, la API devuelve `409` y el historial conserva la fila.
 - Los modelos vinculados muestran el modelo, la versión, su estado, el uso del dataset (por ejemplo “Entrenamiento (v1) · Prueba (v2)”) y la fecha. El nombre del modelo enlaza a `/models/:id`.
 - Ambas secciones paginan por cursor con “Cargar más”, indican cuando el dataset no tiene versiones o no lo usa ningún modelo e incluyen error con reintento sin ocultar el resto del detalle.
 - Si la API de modelos vinculados no está disponible (404), la sección lo indica sin mostrar un error.
@@ -188,7 +194,7 @@ La lista y el detalle muestran un diálogo de confirmación antes de eliminar.
 
 La página `/models` obtiene `GET /api/v1/models/` con `MlModelService.list()`.
 
-- Muestra nombre, slug, tipo, categoría, responsable y fecha de registro.
+- Muestra nombre, slug, tipo, subtipo, responsable y fecha de registro.
 - El nombre del responsable se obtiene de `/api/v1/users/` a partir de `owner_id`; si no está disponible se muestra “—”.
 - Pagina por cursor: muestra 20 modelos y el botón “Cargar más” usa `next_cursor`.
 - Incluye estados de carga, error con reintento y catálogo vacío.
@@ -199,9 +205,10 @@ La página `/models` obtiene `GET /api/v1/models/` con `MlModelService.list()`.
 
 La página `/models/:id` obtiene `GET /api/v1/models/:id/` y el historial con `GET /api/v1/models/:id/versions/`.
 
-- Muestra nombre, responsable, fecha de registro, slug, tipo, categoría y descripción.
+- Muestra nombre, responsable, fecha de registro, slug, tipo, subtipo y descripción.
 - El historial muestra versión, algoritmo, estado, fecha, métricas y uso de datasets por tipo.
-- Envía el filtro de estado a la API y lo conserva al cargar más versiones. Su funcionamiento efectivo depende de que el backend implemente el parámetro `status`.
+- Envía el filtro `status_id` y lo conserva al cargar más versiones.
+- Permite eliminar con confirmación las versiones sin vínculos. Las versiones vinculadas permanecen disponibles en el historial.
 - El administrador puede acceder a las acciones “Editar modelo” y “Nueva versión”.
 - Incluye estados de carga, no encontrado y error con reintento, tanto para el modelo como para el historial.
 
@@ -209,7 +216,8 @@ La página `/models/:id` obtiene `GET /api/v1/models/:id/` y el historial con `G
 
 Las rutas `/models/new` y `/models/:id/edit` utilizan `ModelForm` y Reactive Forms.
 
-- Permite registrar nombre, identificador (slug), tipo, categoría, responsable y descripción.
+- Permite registrar nombre, identificador (slug), tipo, subtipo, responsable y descripción.
+- Usa catálogos dinámicos de tipo y subtipo. Computacional y Estadístico son tipos. Clasificación, Detección y Segmentación son ejemplos de subtipos. Cada selector de subtipo depende del tipo elegido.
 - El responsable se selecciona a partir de `GET /api/v1/users/`; si la consulta falla, se deshabilita el selector.
 - Valida campos obligatorios, longitudes y el formato del slug (minúsculas, números y guiones entre bloques).
 - El slug es único y permanece deshabilitado durante la edición.
@@ -223,15 +231,15 @@ Después de guardar, el usuario es redirigido al detalle del modelo.
 
 La ruta `/models/:id/versions/new` utiliza `ModelVersionForm` y registra versiones con `POST /api/v1/models/:id/versions/`.
 
-- Solicita un número entero positivo y único dentro del modelo, una referencia S3 y un checksum SHA-256 de 64 caracteres hexadecimales en minúsculas.
-- La URI debe identificar un objeto en un bucket autorizado por el backend e incluir el segmento `v<N>` correspondiente al número de versión antes del archivo.
+- Solicita una etiqueta textual de versión y una referencia HTTPS o S3. Admite algoritmo, estado de catálogo y checksum SHA-256 opcional.
+- Para referencias S3, el bucket debe estar autorizado por el backend.
 - Permite vincular versiones específicas de datasets como entrenamiento, validación o prueba.
 - Exige al menos una relación de entrenamiento y evita repetir la misma versión de dataset.
 - El catálogo del selector utiliza paginación por página (`page`); las versiones de datasets utilizan cursor (`items` y `next_cursor`, con 20 elementos por página).
 - Incluye estados de carga, vacío, error y reintento; descarta respuestas obsoletas si cambia el dataset seleccionado.
 - Muestra errores de validación y conflictos devueltos por el backend, y bloquea los controles durante el registro.
 
-El contrato de creación envía únicamente `version_number`, `artifact_uri`, `checksum` y `dataset_usages` (cada relación contiene `dataset_version_id` y `usage_type`). El identificador del dataset seleccionado se utiliza solo en el frontend para consultar sus versiones.
+El contrato de creación envía `version_label`, `artifact_uri` y `dataset_usages`, junto con `algorithm`, `status_id` y `checksum` cuando se informan. Cada relación contiene `dataset_version_id` y `usage_type`.
 
 Ejemplo de referencia para la versión 1, si el bucket está autorizado:
 
@@ -239,9 +247,9 @@ Ejemplo de referencia para la versión 1, si el bucket está autorizado:
 s3://biogestor-seed/models/boxdetection/v1/model.bin
 ```
 
-Los buckets permitidos se configuran en el backend mediante `BIOGESTOR_DATASET_VERSION_S3_BUCKETS`. El formulario registra referencias a artefactos; no realiza la carga de archivos a S3 ni verifica físicamente su contenido. Para artefactos reales se debe proporcionar el checksum del archivo correspondiente.
+Los buckets permitidos se configuran en el backend mediante `BIOGESTOR_DATASET_VERSION_S3_BUCKETS`. El formulario registra referencias externas. Si se informa un checksum, corresponde al archivo referenciado.
 
-La operación depende de los endpoints de S3-05 (PR [#38 del backend](https://github.com/m-alvaradox/biogestor-backend/pull/38)). Mientras no estén disponibles en `develop`, se requiere un backend que incluya esa funcionalidad para probar el flujo completo. Las versiones existentes no se editan desde este formulario.
+Para probar el flujo, usa un backend que incluya los cambios de `simplificar-dataset` y aplica sus migraciones. El formulario registra versiones nuevas.
 
 Después de registrar una versión, se navega al detalle del modelo para consultar el historial actualizado.
 

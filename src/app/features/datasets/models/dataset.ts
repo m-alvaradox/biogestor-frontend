@@ -12,8 +12,12 @@ export interface DatasetOwner {
 export interface Dataset {
   id: number;
   name: string;
-  type: DatasetType;
+  type: DatasetType | null;
+  type_id?: string | null;
+  type_name?: string | null;
   status: DatasetStatus | '' | null;
+  status_id?: string | null;
+  status_name?: string | null;
   owner: DatasetOwner | null;
   created_at: string;
 }
@@ -32,46 +36,71 @@ export interface DatasetStorage {
   file_count: number | null;
 }
 
+export type DatasetMetadataValue =
+  | string
+  | number
+  | boolean
+  | null
+  | DatasetMetadataValue[]
+  | { [key: string]: DatasetMetadataValue };
+
+export type DatasetMetadata = Record<string, DatasetMetadataValue>;
+export type DatasetTemporalMetadataType = 'date' | 'datetime';
+export type DatasetMetadataTypes = Partial<Record<string, DatasetTemporalMetadataType>>;
+
 export interface DatasetDetail extends Dataset {
+  description: string | null;
+  metadata: DatasetMetadata;
+  metadata_types?: DatasetMetadataTypes;
+  storage_uri?: string | null;
   species: string | null;
   farm: string | null;
   pool: string | null;
   capture_date: string | null;
   type_metadata: Record<string, unknown> | null;
   storage: DatasetStorage;
-  description?: string | null;
   license?: string | null;
 }
 
 export interface DatasetCreatePayload {
   name: string;
-  type: DatasetType;
-  status: DatasetStatus;
-  description: string | null;
-  species: string | null;
-  farm: string | null;
-  pool: string | null;
-  capture_date: string | null;
-  license: string | null;
-  owner: number | null;
-  type_metadata: Record<string, unknown> | null;
-  storage: DatasetStorage;
+  type?: DatasetType;
+  type_id?: string;
+  status?: DatasetStatus;
+  status_id?: string | null;
+  description?: string | null;
+  metadata?: DatasetMetadata;
+  metadata_types?: DatasetMetadataTypes;
+  storage_uri?: string | null;
+  owner?: number | null;
 }
 
-export interface DatasetCreated extends Omit<DatasetCreatePayload, 'status'> {
+export interface DatasetCreated {
   id: number;
-  status: DatasetStatus | null;
-  created_at: string;
+  name: string;
 }
 
-export type DatasetUpdatePayload = Partial<DatasetCreatePayload>;
+export interface DatasetUpdatePayload {
+  name?: string;
+  type?: DatasetType;
+  type_id?: string;
+  status?: DatasetStatus;
+  status_id?: string | null;
+  description?: string | null;
+  metadata?: DatasetMetadata;
+  metadata_types?: DatasetMetadataTypes;
+  storage_uri?: string | null;
+  owner?: number | null;
+}
 
 export interface DatasetVersion {
+  has_links?: boolean;
   id: string;
   dataset_id: number;
   version_number: number;
+  version_label?: string | null;
   storage_uri: string;
-  checksum: string;
+  checksum: string | null;
   metadata: Record<string, unknown>;
   created_by_id: number;
   created_at: string;
@@ -82,6 +111,12 @@ export interface DatasetVersionPage {
   next_cursor: string | null;
 }
 
+export interface DatasetVersionCreatePayload {
+  version_label: string;
+  storage_uri: string;
+  checksum?: string;
+}
+
 export interface LinkedModel {
   id: string;
   name: string;
@@ -90,6 +125,7 @@ export interface LinkedModel {
 export interface LinkedDatasetUsage {
   dataset_version_id: string;
   dataset_version_number: number;
+  dataset_version_label?: string | null;
   usage_type: DatasetUsageType;
 }
 
@@ -97,7 +133,8 @@ export interface LinkedModelVersion {
   id: string;
   version_number: number;
   version_label: string | null;
-  status: ModelVersionStatus;
+  status: ModelVersionStatus | null;
+  status_id?: string;
   created_at: string;
   model: LinkedModel;
   dataset_usages: LinkedDatasetUsage[];

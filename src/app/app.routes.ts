@@ -35,6 +35,13 @@ export const routes: Routes = [
           import('./features/datasets/pages/dataset-form/dataset-form').then((m) => m.DatasetForm),
       },
       {
+        path: 'datasets/:id/versions/new',
+        loadComponent: () =>
+          import('./features/datasets/pages/dataset-version-form/dataset-version-form').then(
+            (m) => m.DatasetVersionForm,
+          ),
+      },
+      {
         path: 'datasets/:id',
         loadComponent: () =>
           import('./features/datasets/pages/dataset-detail/dataset-detail').then(
@@ -84,24 +91,8 @@ export const routes: Routes = [
           import('./features/models/pages/model-detail/model-detail').then((m) => m.ModelDetail),
       },
       {
-        path: 'model-versions',
-        data: { title: 'Versiones de modelos' },
-        loadComponent: () =>
-          import('./shared/pages/module-placeholder/module-placeholder').then(
-            (m) => m.ModulePlaceholder,
-          ),
-      },
-      {
         path: 'experiments',
         data: { title: 'Experimentos' },
-        loadComponent: () =>
-          import('./shared/pages/module-placeholder/module-placeholder').then(
-            (m) => m.ModulePlaceholder,
-          ),
-      },
-      {
-        path: 'observations',
-        data: { title: 'Observaciones' },
         loadComponent: () =>
           import('./shared/pages/module-placeholder/module-placeholder').then(
             (m) => m.ModulePlaceholder,

@@ -35,8 +35,19 @@
         disabled
       />
 
-      <select class="type-filter" aria-label="Filtrar datasets por tipo" disabled>
-        <option>Todos los tipos</option>
+      <select
+        class="type-filter"
+        aria-label="Filtrar datasets por tipo"
+        [value]="typeFilter()"
+        [disabled]="loading() || !types().length"
+        (change)="filterByType($any($event.target).value)"
+      >
+        <option value="">Todos los tipos</option>
+        @for (type of types(); track type.id) {
+          <option [value]="type.id">
+            {{ type.name }}{{ type.is_active ? '' : ' (inactivo)' }}
+          </option>
+        }
       </select>
     </div>
 
@@ -77,12 +88,15 @@
               <tr>
                 <td>{{ dataset.name }}</td>
                 <td>
-                  <app-dataset-type-badge [type]="dataset.type" />
+                  <app-dataset-type-badge [type]="dataset.type" [catalogName]="dataset.type_name" />
                 </td>
                 <td>{{ dataset.owner?.name || '—' }}</td>
                 <td>{{ dataset.created_at | date: 'dd/MM/yyyy' }}</td>
                 <td>
-                  <app-dataset-status-badge [status]="dataset.status" />
+                  <app-dataset-status-badge
+                    [status]="dataset.status"
+                    [catalogName]="dataset.status_name"
+                  />
                 </td>
                 <td>
                   <div class="row-actions">

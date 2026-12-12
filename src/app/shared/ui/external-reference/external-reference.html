@@ -1,0 +1,24 @@
+@switch (kind()) {
+  @case ('https') {
+    <a class="external-link" [href]="reference()" target="_blank" rel="noopener noreferrer">
+      <code>{{ reference() }}</code>
+      <span aria-hidden="true">↗</span>
+    </a>
+  }
+  @case ('s3') {
+    <span class="reference-with-copy">
+      <code>{{ reference() }}</code>
+      <button type="button" class="copy-button" (click)="copy()">
+        {{ copyState() === 'copied' ? 'Copiado' : 'Copiar' }}
+      </button>
+      @if (copyState() === 'failed') {
+        <span class="copy-error" role="status"
+          >No se pudo copiar. Puedes seleccionar el texto.</span
+        >
+      }
+    </span>
+  }
+  @default {
+    <code>{{ reference() }}</code>
+  }
+}

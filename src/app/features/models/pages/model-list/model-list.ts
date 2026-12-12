@@ -3,8 +3,8 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { UserService } from '../../../users/services/user';
-import { MlModel } from '../../models/ml-model';
-import { categoryLabel, typeLabel } from '../../models/ml-model-labels';
+import { MlModel, ModelCatalogEntry } from '../../models/ml-model';
+import { subtypeLabel, typeLabel } from '../../models/ml-model-labels';
 import { MlModelService, loadErrorMessage } from '../../services/ml-model';
 import { AuthService } from '../../../../core/auth/auth.service';
 
@@ -21,18 +21,23 @@ export class ModelList implements OnInit {
   readonly models = signal<MlModel[]>([]);
   readonly nextCursor = signal<string | null>(null);
   readonly ownerNames = signal(new Map<number, string>());
+  readonly modelTypes = signal<ModelCatalogEntry[]>([]);
   readonly loading = signal(false);
   readonly error = signal('');
   readonly loadingMore = signal(false);
   readonly loadMoreError = signal('');
 
   readonly typeLabel = typeLabel;
-  readonly categoryLabel = categoryLabel;
+  readonly subtypeLabel = subtypeLabel;
 
   readonly canManageModels = this.authService.canManageModels;
 
   ngOnInit(): void {
     this.load();
+    this.modelService.listCatalog('model_type').subscribe({
+      next: (entries) => this.modelTypes.set(entries),
+      error: () => this.modelTypes.set([]),
+    });
     this.userService.list().subscribe({
       next: (users) => this.ownerNames.set(new Map(users.map((user) => [user.id, user.name]))),
       error: () => this.ownerNames.set(new Map()),

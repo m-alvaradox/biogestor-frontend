@@ -1,8 +1,8 @@
 import {
-  DatasetUsage,
   DatasetUsageType,
-  MlModelCategory,
+  MlModel,
   MlModelType,
+  ModelCatalogEntry,
   ModelVersionStatus,
 } from './ml-model';
 
@@ -14,11 +14,6 @@ export const ML_MODEL_TYPE_LABELS: Record<MlModelType, string> = {
   tracking: 'Seguimiento',
 };
 
-export const ML_MODEL_CATEGORY_LABELS: Record<MlModelCategory, string> = {
-  statistical: 'Estadístico',
-  computational: 'Computacional',
-};
-
 export const ML_MODEL_STATUS_LABELS: Record<ModelVersionStatus, string> = {
   experimental: 'Experimental',
   evaluation: 'En evaluación',
@@ -26,61 +21,51 @@ export const ML_MODEL_STATUS_LABELS: Record<ModelVersionStatus, string> = {
   obsolete: 'Obsoleto',
 };
 
-export const MODEL_VERSION_STATUSES = Object.keys(ML_MODEL_STATUS_LABELS) as ModelVersionStatus[];
-
 export const DATASET_USAGE_LABELS: Record<DatasetUsageType, string> = {
   training: 'Entrenamiento',
   validation: 'Validación',
   test: 'Prueba',
 };
 
-export function typeLabel(type: string): string {
-  return ML_MODEL_TYPE_LABELS[type as MlModelType] ?? type;
+export function typeLabel(model: MlModel, entries: ModelCatalogEntry[]): string {
+  return model.type_name ?? entries.find((entry) => entry.id === model.type_id)?.name ?? '—';
 }
 
-export function categoryLabel(category: MlModelCategory | undefined): string {
-  return category ? (ML_MODEL_CATEGORY_LABELS[category] ?? category) : '—';
-}
-
-function percent(value: number): number {
-  return value <= 1 ? value * 100 : value;
+export function subtypeLabel(model: MlModel): string {
+  if (model.subtype_name !== undefined) {
+    return model.subtype_name ?? '—';
+  }
+  return model.type ? ML_MODEL_TYPE_LABELS[model.type] : '—';
 }
 
 export function versionLabel(version: {
   version_number: number;
   version_label?: string | null;
 }): string {
-  return `v${version.version_label || version.version_number}`;
+  return version.version_label || `v${version.version_number}`;
 }
 
-const METRIC_LABELS: Record<string, string> = {
-  accuracy: 'Acc',
-  precision: 'Prec',
-  recall: 'Rec',
-  f1: 'F1',
-  f1_score: 'F1',
-};
-
-export function metricsSummary(metrics: Record<string, number>): string {
-  const entries = Object.entries(metrics);
-  if (entries.length === 0) {
-    return '—';
-  }
-  return entries
-    .map(([key, value]) => {
-      const shown = key in METRIC_LABELS ? `${percent(value).toFixed(1)}%` : String(value);
-      return `${METRIC_LABELS[key] ?? key} ${shown}`;
-    })
-    .join(' · ');
+export function datasetVersionLabel(usage: {
+  dataset_version_id: string;
+  dataset_version_number?: number;
+  dataset_version_label?: string | null;
+}): string {
+  return (
+    usage.dataset_version_label ||
+    (usage.dataset_version_number === undefined
+      ? usage.dataset_version_id
+      : `v${usage.dataset_version_number}`)
+  );
 }
 
-export function usageSummary(usages: DatasetUsage[]): string {
-  if (usages.length === 0) {
+export function metricsSummary(metrics: Record<string, unknown> | null): string {
+  if (!metrics || typeof metrics !== 'object' || Array.isArray(metrics)) {
     return '—';
   }
-  return (Object.keys(DATASET_USAGE_LABELS) as DatasetUsageType[])
-    .map((type) => [type, usages.filter((usage) => usage.usage_type === type).length] as const)
-    .filter(([, count]) => count > 0)
-    .map(([type, count]) => `${DATASET_USAGE_LABELS[type]}: ${count}`)
-    .join(' · ');
+  return (
+    Object.entries(metrics)
+      .filter(([, value]) => typeof value === 'number' && Number.isFinite(value))
+      .map(([key, value]) => `${key}: ${value}`)
+      .join(' · ') || '—'
+  );
 }

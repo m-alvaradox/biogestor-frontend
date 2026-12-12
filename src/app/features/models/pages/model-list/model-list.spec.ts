@@ -20,7 +20,8 @@ describe('ModelList', () => {
     slug: 'aquavoice',
     name: 'AquaVoice',
     type: 'classification',
-    category: 'computational',
+    type_name: 'Computacional',
+    subtype_name: 'Clasificación',
     owner_id: 3,
     created_at: '2026-11-20T15:30:00.000Z',
   };
@@ -51,6 +52,9 @@ describe('ModelList', () => {
     fixture = TestBed.createComponent(ModelList);
     http = TestBed.inject(HttpTestingController);
     fixture.detectChanges();
+    http.expectOne('/api/v1/catalogs/model_type/?include_inactive=true').flush({
+      items: [{ id: 'neural-id', name: 'Neuronal', is_active: false }],
+    });
   });
 
   afterEach(() => {
@@ -60,6 +64,15 @@ describe('ModelList', () => {
   function respondUsers(): void {
     http.expectOne(USERS_URL).flush([{ id: 3, name: 'Dra. Ana Lima' }]);
   }
+
+  it('should display a catalog name for a model without a legacy type', () => {
+    respondUsers();
+    respond({
+      items: [{ ...aquaVoice, type: null, type_id: 'neural-id', type_name: undefined }],
+      next_cursor: null,
+    });
+    expect(rows()[0].textContent).toContain('Neuronal');
+  });
 
   function respond(page: MlModelPage): void {
     http.expectOne((req) => req.url === MODELS_URL).flush(page);
@@ -108,6 +121,7 @@ describe('ModelList', () => {
     expect(first.textContent).toContain('aquavoice');
     expect(first.textContent).toContain('Clasificación');
     expect(first.textContent).toContain('Computacional');
+    expect(fixture.nativeElement.textContent).not.toContain('Categoría');
     expect(first.textContent).toContain('Dra. Ana Lima');
     expect(first.textContent).toContain('20/11/2026');
     expect(second.textContent).toContain('Regresión');

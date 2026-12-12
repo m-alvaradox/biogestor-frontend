@@ -60,20 +60,18 @@ describe('Sidebar', () => {
     expect(component).toBeTruthy();
   });
 
-  it('should display the nine main navigation options', () => {
+  it('should display only the seven current navigation options', () => {
     const links: HTMLAnchorElement[] = Array.from(
       fixture.nativeElement.querySelectorAll('nav[aria-label="Navegación principal"] a'),
     );
 
-    expect(links.length).toBe(9);
+    expect(links.length).toBe(7);
 
     expect(links.map((link) => link.textContent?.trim())).toEqual([
       'Panel Principal',
       'Datasets',
       'Modelos',
-      'Versiones',
       'Experimentos',
-      'Observaciones',
       'Usuarios',
       'Integraciones',
       'Configuración',

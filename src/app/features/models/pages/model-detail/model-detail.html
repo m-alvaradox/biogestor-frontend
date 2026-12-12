@@ -40,9 +40,9 @@
           <code>{{ model.slug }}</code>
         </dd>
         <dt>Tipo</dt>
-        <dd>{{ typeLabel(model.type) }}</dd>
-        <dt>Categoría</dt>
-        <dd>{{ categoryLabel(model.category) }}</dd>
+        <dd>{{ typeLabel(model, modelTypes()) }}</dd>
+        <dt>Subtipo</dt>
+        <dd>{{ subtypeName() }}</dd>
         <dt>Descripción</dt>
         <dd>{{ model.description || '—' }}</dd>
       </dl>
@@ -60,15 +60,34 @@
           class="status-filter"
           aria-label="Filtrar versiones por estado"
           [value]="statusFilter()"
-          [disabled]="versionsUnavailable()"
+          [disabled]="
+            versionsUnavailable() || versionsLoading() || deletingVersion() || !statuses().length
+          "
           (change)="filterVersions($any($event.target).value)"
         >
           <option value="">Todos los estados</option>
-          @for (status of statuses; track status) {
-            <option [value]="status">{{ statusLabels[status] }}</option>
+          @for (status of statuses(); track status.id) {
+            <option [value]="status.id">
+              {{ status.name }}{{ status.is_active ? '' : ' (inactivo)' }}
+            </option>
           }
         </select>
       </div>
+
+      @if (versionDeleteSuccess()) {
+        <p class="versions-state" role="status">{{ versionDeleteSuccess() }}</p>
+      }
+      @if (versionToDelete(); as version) {
+        <app-confirm-dialog
+          [open]="true"
+          title="Eliminar versión del modelo"
+          [message]="'¿Eliminar «' + versionLabel(version) + '»? Esta acción no se puede deshacer.'"
+          [busy]="deletingVersion()"
+          [error]="versionDeleteError()"
+          (confirmed)="confirmDeleteVersion()"
+          (cancelled)="cancelDeleteVersion()"
+        />
+      }
 
       @if (versions().length) {
         <div class="table-container">
@@ -79,8 +98,12 @@
                 <th scope="col">Algoritmo</th>
                 <th scope="col">Estado</th>
                 <th scope="col">Fecha de creación</th>
-                <th scope="col">Métricas</th>
+                <th scope="col">Métricas históricas</th>
                 <th scope="col">Datasets</th>
+                <th scope="col">Artefacto</th>
+                @if (canManageModels()) {
+                  <th scope="col">Acciones</th>
+                }
               </tr>
             </thead>
             <tbody>
@@ -91,11 +114,50 @@
                   </td>
                   <td>{{ version.algorithm || '—' }}</td>
                   <td>
-                    <app-model-status-badge [status]="version.status" />
+                    <app-model-status-badge
+                      [status]="version.status"
+                      [catalogName]="statusNames().get(version.status_id ?? '')"
+                    />
                   </td>
                   <td>{{ version.created_at | date: 'dd/MM/yyyy' }}</td>
                   <td>{{ metricsSummary(version.metrics) }}</td>
-                  <td>{{ usageSummary(version.dataset_usages) }}</td>
+                  <td>
+                    @if (version.dataset_usages.length) {
+                      <ul class="dataset-usages">
+                        @for (usage of version.dataset_usages; track usage.dataset_version_id) {
+                          <li>
+                            @if (usage.dataset; as dataset) {
+                              <a [routerLink]="['/datasets', dataset.id]">{{ dataset.name }}</a>
+                            }
+                            <span class="version-chip">{{ datasetVersionLabel(usage) }}</span>
+                            <span>{{ usageLabels[usage.usage_type] }}</span>
+                          </li>
+                        }
+                      </ul>
+                    } @else {
+                      —
+                    }
+                  </td>
+                  <td>
+                    <app-external-reference [reference]="version.artifact_uri" />
+                  </td>
+                  @if (canManageModels()) {
+                    <td>
+                      @if (version.dataset_usages.length === 0) {
+                        <button
+                          type="button"
+                          class="btn-danger"
+                          [attr.aria-label]="'Eliminar versión ' + versionLabel(version)"
+                          [disabled]="versionsLoading() || deletingVersion()"
+                          (click)="askDeleteVersion(version)"
+                        >
+                          Eliminar
+                        </button>
+                      } @else {
+                        <span class="muted">Con vínculos</span>
+                      }
+                    </td>
+                  }
                 </tr>
               }
             </tbody>
@@ -114,7 +176,12 @@
         </div>
       } @else if (nextCursor()) {
         <div class="versions-state">
-          <button type="button" class="btn-secondary" (click)="loadMoreVersions()">
+          <button
+            type="button"
+            class="btn-secondary"
+            [disabled]="deletingVersion()"
+            (click)="loadMoreVersions()"
+          >
             Cargar más
           </button>
         </div>

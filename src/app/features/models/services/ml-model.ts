@@ -1,6 +1,6 @@
 import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Observable, map } from 'rxjs';
 import {
   MlModel,
   MlModelPage,
@@ -10,6 +10,8 @@ import {
   ModelVersionPage,
   ModelVersionStatus,
   ModelVersionCreatePayload,
+  ModelCatalogCategory,
+  ModelCatalogEntry,
 } from '../models/ml-model';
 
 const MODELS_URL = '/api/v1/models/';
@@ -37,6 +39,27 @@ function pageParams(cursor?: string): HttpParams {
 export class MlModelService {
   private readonly http = inject(HttpClient);
 
+  listCatalog(
+    category: ModelCatalogCategory,
+    includeInactive = true,
+  ): Observable<ModelCatalogEntry[]> {
+    const params = new HttpParams().set('include_inactive', includeInactive);
+    return this.http
+      .get<{ items: ModelCatalogEntry[] }>(`/api/v1/catalogs/${category}/`, { params })
+      .pipe(map(({ items }) => items));
+  }
+
+  createCatalogEntry(
+    category: ModelCatalogCategory,
+    name: string,
+    parentId?: string,
+  ): Observable<ModelCatalogEntry> {
+    return this.http.post<ModelCatalogEntry>(`/api/v1/catalogs/${category}/`, {
+      name,
+      ...(parentId ? { parent_id: parentId } : {}),
+    });
+  }
+
   list(cursor?: string): Observable<MlModelPage> {
     return this.http.get<MlModelPage>(MODELS_URL, {
       params: pageParams(cursor),
@@ -57,11 +80,13 @@ export class MlModelService {
 
   listVersions(
     id: string,
-    options: { status?: ModelVersionStatus; cursor?: string } = {},
+    options: { statusId?: string; status?: ModelVersionStatus; cursor?: string } = {},
   ): Observable<ModelVersionPage> {
     let params = pageParams(options.cursor);
 
-    if (options.status) {
+    if (options.statusId) {
+      params = params.set('status_id', options.statusId);
+    } else if (options.status) {
       params = params.set('status', options.status);
     }
 
@@ -70,5 +95,9 @@ export class MlModelService {
 
   createVersion(modelId: string, payload: ModelVersionCreatePayload): Observable<ModelVersion> {
     return this.http.post<ModelVersion>(`${MODELS_URL}${modelId}/versions/`, payload);
+  }
+
+  deleteVersion(modelId: string, versionId: string): Observable<void> {
+    return this.http.delete<void>(`${MODELS_URL}${modelId}/versions/${versionId}/`);
   }
 }

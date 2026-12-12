@@ -123,11 +123,12 @@ describe('MlModelService', () => {
     const payload = {
       slug: 'aquavoice',
       name: 'AquaVoice',
-      type: 'classification' as const,
+      type_id: 'neural-id',
     };
 
     const response = {
       ...payload,
+      type: null,
       id: 'model-uuid',
       created_at: '2026-12-10T00:00:00Z',
     };
@@ -177,7 +178,7 @@ describe('MlModelService', () => {
     const modelId = 'model-uuid';
 
     const payload = {
-      version_number: 1,
+      version_label: 'revision-diciembre',
       artifact_uri: 's3://biogestor-seed/models/aquavoice/v1/model.bin',
       checksum: 'a'.repeat(64),
       dataset_usages: [
@@ -192,6 +193,7 @@ describe('MlModelService', () => {
       ...payload,
       id: 'version-uuid',
       model_id: modelId,
+      version_number: 1,
       status: 'experimental',
       metrics: {},
       parameters: {},
@@ -202,6 +204,7 @@ describe('MlModelService', () => {
     service.createVersion(modelId, payload).subscribe((version) => {
       expect(version.id).toBe(response.id);
       expect(version.version_number).toBe(1);
+      expect(version.version_label).toBe('revision-diciembre');
       expect(version.dataset_usages).toEqual(payload.dataset_usages);
     });
 

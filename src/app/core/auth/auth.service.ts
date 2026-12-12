@@ -30,6 +30,9 @@ export class AuthService {
   readonly user = this.currentUser.asReadonly();
 
   readonly canManageModels = computed(() => this.user()?.role === 'administrator');
+  readonly canRegisterDatasetVersions = computed(() => this.user()?.role === 'administrator');
+  readonly canDeleteDatasetVersions = computed(() => this.user()?.role === 'administrator');
+  readonly canCreateCatalogEntries = computed(() => this.user()?.role === 'administrator');
 
   readonly isAuthenticated = computed(
     () => this.accessToken() !== null && this.currentUser() !== null,

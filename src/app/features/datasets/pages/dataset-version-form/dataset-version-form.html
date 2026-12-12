@@ -1,0 +1,71 @@
+<section class="form-page">
+  <nav class="breadcrumb" aria-label="Ruta de navegación">
+    <a routerLink="/datasets">Datasets</a>
+    <span aria-hidden="true">›</span>
+    <a [routerLink]="cancelLink()">{{ dataset()?.name || 'Detalle del dataset' }}</a>
+  </nav>
+
+  <header class="page-header">
+    <h1>Registrar versión de dataset</h1>
+  </header>
+
+  @if (loading()) {
+    <p role="status">Cargando dataset...</p>
+  } @else if (loadError(); as message) {
+    <p class="field-error" role="alert">{{ message }}</p>
+    @if (canRegister()) {
+      <button type="button" class="btn-secondary" (click)="load()">Reintentar</button>
+    }
+  } @else if (dataset()) {
+    <form class="form-main" [formGroup]="form" (ngSubmit)="save()" novalidate>
+      <section class="card form-card" aria-labelledby="version-info">
+        <h2 id="version-info">Información de la versión</h2>
+        <div class="field">
+          <label for="version_label">Etiqueta de versión <span class="required">*</span></label>
+          <input
+            id="version_label"
+            formControlName="version_label"
+            [class.invalid]="errorFor('version_label')"
+          />
+          @if (errorFor('version_label'); as message) {
+            <p class="field-error">{{ message }}</p>
+          }
+        </div>
+        <div class="field">
+          <label for="storage_uri">Referencia externa <span class="required">*</span></label>
+          <input
+            id="storage_uri"
+            class="mono"
+            formControlName="storage_uri"
+            placeholder="https://example.org/dataset o s3://bucket/prefijo/"
+            [class.invalid]="errorFor('storage_uri')"
+          />
+          @if (errorFor('storage_uri'); as message) {
+            <p class="field-error">{{ message }}</p>
+          }
+        </div>
+        <div class="field">
+          <label for="checksum">Checksum SHA-256 (opcional)</label>
+          <input
+            id="checksum"
+            class="mono"
+            formControlName="checksum"
+            [class.invalid]="errorFor('checksum')"
+          />
+          @if (errorFor('checksum'); as message) {
+            <p class="field-error">{{ message }}</p>
+          }
+        </div>
+      </section>
+      <section class="card form-card actions-card" aria-label="Acciones del formulario">
+        @if (submitError(); as message) {
+          <p class="submit-error" role="alert">{{ message }}</p>
+        }
+        <a class="btn-secondary" [routerLink]="cancelLink()">Cancelar</a>
+        <button type="submit" class="btn-primary" [disabled]="saving()">
+          {{ saving() ? 'Registrando...' : 'Registrar versión' }}
+        </button>
+      </section>
+    </form>
+  }
+</section>

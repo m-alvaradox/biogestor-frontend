@@ -9,7 +9,11 @@ import { DATASET_TYPE_LABELS } from '../../models/dataset-labels';
   templateUrl: './dataset-type-badge.html',
 })
 export class DatasetTypeBadge {
-  readonly type = input.required<DatasetType>();
+  readonly type = input.required<DatasetType | null>();
+  readonly catalogName = input<string | null>();
 
-  readonly label = computed(() => DATASET_TYPE_LABELS[this.type()]);
+  readonly label = computed(() => {
+    const type = this.type();
+    return this.catalogName() ?? (type ? DATASET_TYPE_LABELS[type] : '—');
+  });
 }

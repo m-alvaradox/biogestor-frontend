@@ -69,6 +69,21 @@
   }
 }
 
+.description-text {
+  margin: 0;
+  color: var(--color-text);
+  font-size: 14px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.historical-section {
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--color-border);
+}
+
 .state-card {
   text-align: center;
 
@@ -95,6 +110,13 @@ dd {
   margin: 0;
   color: var(--color-text);
   overflow-wrap: anywhere;
+}
+
+pre {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: inherit;
 }
 
 code {

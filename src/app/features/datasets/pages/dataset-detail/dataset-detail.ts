@@ -2,15 +2,23 @@ import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { FileSizePipe } from '../../../../shared/pipes/file-size/file-size';
+import { AuthService } from '../../../../core/auth/auth.service';
 import { ConfirmDialog } from '../../../../shared/ui/confirm-dialog/confirm-dialog';
+import { ExternalReference } from '../../../../shared/ui/external-reference/external-reference';
+import { versionDeleteError } from '../../../../shared/utils/version-delete-error';
 import { ModelStatusBadge } from '../../../models/components/model-status-badge/model-status-badge';
-import { DATASET_USAGE_LABELS, versionLabel } from '../../../models/models/ml-model-labels';
+import { MlModelService } from '../../../models/services/ml-model';
+import {
+  DATASET_USAGE_LABELS,
+  datasetVersionLabel,
+  versionLabel,
+} from '../../../models/models/ml-model-labels';
 import { UserService } from '../../../users/services/user';
 import { DatasetStatusBadge } from '../../components/dataset-status-badge/dataset-status-badge';
 import { DatasetTypeBadge } from '../../components/dataset-type-badge/dataset-type-badge';
 import {
   DatasetDetail,
+  DatasetMetadataValue,
   DatasetVersion,
   LinkedDatasetUsage,
   LinkedModelVersion,
@@ -18,6 +26,10 @@ import {
 import { DatasetService, deleteErrorMessage } from '../../services/dataset';
 
 function successMessageFrom(state: Record<string, unknown> | undefined): string {
+  const version = state?.['createdDatasetVersion'];
+  if (typeof version === 'string') {
+    return `Versión "${version}" registrada correctamente.`;
+  }
   const created = state?.['createdDataset'];
   if (typeof created === 'string') {
     return `Dataset "${created}" registrado correctamente.`;
@@ -33,12 +45,15 @@ export function usageText(usages: LinkedDatasetUsage[]): string {
   return usages
     .map(
       (usage) =>
-        `${DATASET_USAGE_LABELS[usage.usage_type] ?? usage.usage_type} (v${usage.dataset_version_number})`,
+        `${DATASET_USAGE_LABELS[usage.usage_type] ?? usage.usage_type} (${datasetVersionLabel(usage)})`,
     )
     .join(' · ');
 }
 
-export function shortChecksum(checksum: string): string {
+export function shortChecksum(checksum: string | null): string {
+  if (!checksum) {
+    return '—';
+  }
   return checksum.length > 12 ? `${checksum.slice(0, 12)}…` : checksum;
 }
 
@@ -46,8 +61,8 @@ export function shortChecksum(checksum: string): string {
   imports: [
     DatePipe,
     RouterLink,
-    FileSizePipe,
     ConfirmDialog,
+    ExternalReference,
     DatasetStatusBadge,
     DatasetTypeBadge,
     ModelStatusBadge,
@@ -58,10 +73,14 @@ export function shortChecksum(checksum: string): string {
 })
 export class DatasetDetailPage implements OnInit {
   private readonly datasetService = inject(DatasetService);
+  private readonly modelService = inject(MlModelService);
   private readonly router = inject(Router);
   private readonly userService = inject(UserService);
 
   readonly id = input.required<string>();
+  private readonly authService = inject(AuthService);
+  readonly canRegisterDatasetVersions = this.authService.canRegisterDatasetVersions;
+  readonly canDeleteDatasetVersions = this.authService.canDeleteDatasetVersions;
 
   private readonly navigationState = this.router.currentNavigation()?.extras.state;
 
@@ -79,6 +98,10 @@ export class DatasetDetailPage implements OnInit {
   readonly versionsCursor = signal<string | null>(null);
   readonly versionsLoading = signal(false);
   readonly versionsError = signal('');
+  readonly versionToDelete = signal<DatasetVersion | null>(null);
+  readonly deletingVersion = signal(false);
+  readonly versionDeleteError = signal('');
+  readonly versionDeleteSuccess = signal('');
   readonly userNames = signal<Map<number, string>>(new Map());
 
   readonly linkedModels = signal<LinkedModelVersion[]>([]);
@@ -86,15 +109,21 @@ export class DatasetDetailPage implements OnInit {
   readonly linkedLoading = signal(false);
   readonly linkedError = signal('');
   readonly linkedUnavailable = signal(false);
+  readonly linkedStatusNames = signal<Map<string, string> | null>(null);
 
   readonly versionLabel = versionLabel;
   readonly usageText = usageText;
   readonly shortChecksum = shortChecksum;
 
-  readonly typeMetadata = computed(() =>
-    Object.entries(this.dataset()?.type_metadata ?? {}).map(([key, value]) => ({
+  reference(dataset: DatasetDetail): string | null {
+    return dataset.storage_uri !== undefined ? dataset.storage_uri : dataset.storage.s3_uri;
+  }
+
+  readonly metadataEntries = computed(() =>
+    Object.entries(this.dataset()?.metadata ?? {}).map(([key, value]) => ({
       key,
-      value: typeof value === 'object' ? JSON.stringify(value) : String(value),
+      value: this.formatMetadataValue(value),
+      structured: typeof value === 'object' && value !== null,
     })),
   );
 
@@ -198,6 +227,44 @@ export class DatasetDetailPage implements OnInit {
     }
   }
 
+  askDeleteVersion(version: DatasetVersion): void {
+    this.versionDeleteError.set('');
+    this.versionDeleteSuccess.set('');
+    this.versionToDelete.set(version);
+  }
+
+  cancelDeleteVersion(): void {
+    this.versionToDelete.set(null);
+  }
+
+  confirmDeleteVersion(): void {
+    const dataset = this.dataset();
+    const version = this.versionToDelete();
+    if (
+      !dataset ||
+      version?.has_links !== false ||
+      this.deletingVersion() ||
+      !this.canDeleteDatasetVersions()
+    ) {
+      return;
+    }
+
+    this.deletingVersion.set(true);
+    this.versionDeleteError.set('');
+    this.datasetService.deleteVersion(dataset.id, version.id).subscribe({
+      next: () => {
+        this.versions.update((versions) => versions.filter(({ id }) => id !== version.id));
+        this.versionToDelete.set(null);
+        this.versionDeleteSuccess.set(`Versión «${versionLabel(version)}» eliminada.`);
+        this.deletingVersion.set(false);
+      },
+      error: (response: HttpErrorResponse) => {
+        this.versionDeleteError.set(versionDeleteError(response));
+        this.deletingVersion.set(false);
+      },
+    });
+  }
+
   loadLinkedModels(cursor?: string): void {
     const dataset = this.dataset();
 
@@ -219,6 +286,14 @@ export class DatasetDetailPage implements OnInit {
         this.linkedModels.update((items) => [...items, ...page.items]);
         this.linkedCursor.set(page.next_cursor);
         this.linkedLoading.set(false);
+        if (this.linkedStatusNames() === null && page.items.some((item) => item.status_id)) {
+          this.linkedStatusNames.set(new Map());
+          this.modelService.listCatalog('model_status').subscribe({
+            next: (entries) =>
+              this.linkedStatusNames.set(new Map(entries.map(({ id, name }) => [id, name]))),
+            error: () => this.linkedStatusNames.set(null),
+          });
+        }
       },
       error: (response: HttpErrorResponse) => {
         if (response.status === 404) {
@@ -240,6 +315,16 @@ export class DatasetDetailPage implements OnInit {
 
   userName(id: number): string {
     return this.userNames().get(id) ?? '—';
+  }
+
+  private formatMetadataValue(value: DatasetMetadataValue): string {
+    if (value === null) {
+      return 'null';
+    }
+    if (typeof value === 'object') {
+      return JSON.stringify(value, null, 2);
+    }
+    return String(value);
   }
 
   private loadUsers(): void {

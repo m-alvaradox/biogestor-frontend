@@ -10,15 +10,27 @@ import {
   Validators,
 } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
+import { readFormProblem } from '../../../../shared/utils/form-problem';
+import {
+  CHECKSUM_PATTERN,
+  validVersionLabel,
+  validVersionReference,
+} from '../../../../shared/utils/version-form-validators';
 
 import { Dataset, DatasetVersion } from '../../../datasets/models/dataset';
 import { DatasetService } from '../../../datasets/services/dataset';
 
-import { DatasetUsageType, MlModel, ModelVersionCreatePayload } from '../../models/ml-model';
-import { DATASET_USAGE_LABELS } from '../../models/ml-model-labels';
+import {
+  DatasetUsageType,
+  MlModel,
+  ModelCatalogEntry,
+  ModelVersionCreatePayload,
+} from '../../models/ml-model';
+import { DATASET_USAGE_LABELS, versionLabel } from '../../models/ml-model-labels';
 import { MlModelService } from '../../services/ml-model';
+import { QuickCatalogEntry } from '../../components/quick-catalog-entry/quick-catalog-entry';
 
-type VersionField = 'version_number' | 'artifact_uri' | 'checksum';
+type VersionField = 'version_label' | 'algorithm' | 'status_id' | 'artifact_uri' | 'checksum';
 
 type UsageGroup = FormGroup<{
   dataset_id: FormControl<number | null>;
@@ -33,74 +45,6 @@ interface UsageState {
   nextCursor: string | null;
   loading: boolean;
   error: string;
-}
-
-interface ApiProblem {
-  detail?: string;
-  errors?: {
-    field: string;
-    message: string;
-  }[];
-}
-
-function positiveInteger(control: AbstractControl): ValidationErrors | null {
-  const value = control.value;
-
-  if (value === null || value === '') {
-    return null;
-  }
-
-  return Number.isInteger(value) && value >= 1 && value <= 2_147_483_647
-    ? null
-    : { positiveInteger: true };
-}
-
-function validS3Uri(control: AbstractControl): ValidationErrors | null {
-  const value = control.value as string;
-
-  if (!value) {
-    return null;
-  }
-
-  const match = /^s3:\/\/([^/]+)\/(.+)$/.exec(value);
-
-  if (!match) {
-    return { invalidS3Uri: true };
-  }
-
-  const [, bucket, key] = match;
-
-  const validBucket =
-    /^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/.test(bucket) &&
-    !bucket.includes('..') &&
-    !/^\d+(?:\.\d+){3}$/.test(bucket) &&
-    !['xn--', 'sthree-', 'amzn-s3-demo-'].some((prefix) => bucket.startsWith(prefix)) &&
-    !['-s3alias', '--ol-s3', '.mrap', '--x-s3', '--table-s3'].some((suffix) =>
-      bucket.endsWith(suffix),
-    );
-
-  const segments = key.split('/');
-
-  const validKey =
-    key.length <= 1024 &&
-    segments.every(
-      (segment) => /^[A-Za-z0-9._~-]+$/.test(segment) && segment !== '.' && segment !== '..',
-    );
-
-  return validBucket && validKey ? null : { invalidS3Uri: true };
-}
-
-function matchingVersion(control: AbstractControl): ValidationErrors | null {
-  const versionNumber = control.get('version_number')?.value;
-  const artifactUri = control.get('artifact_uri')?.value as string;
-
-  if (!Number.isInteger(versionNumber) || versionNumber < 1 || !artifactUri) {
-    return null;
-  }
-
-  const segments = artifactUri.split('/').slice(3, -1);
-
-  return segments.includes(`v${versionNumber}`) ? null : { versionSegment: true };
 }
 
 function validDatasetUsages(control: AbstractControl): ValidationErrors | null {
@@ -128,7 +72,7 @@ function validDatasetUsages(control: AbstractControl): ValidationErrors | null {
 
 @Component({
   selector: 'app-model-version-form',
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, RouterLink, QuickCatalogEntry],
   templateUrl: './model-version-form.html',
   styleUrl: './model-version-form.scss',
 })
@@ -142,6 +86,8 @@ export class ModelVersionForm implements OnInit {
 
   readonly model = signal<MlModel | null>(null);
   readonly loadState = signal<LoadState>('loading');
+  readonly statusOptions = signal<ModelCatalogEntry[]>([]);
+  readonly statusState = signal<'loading' | 'ready' | 'error'>('loading');
 
   readonly datasets = signal<Dataset[]>([]);
   readonly datasetsLoading = signal(false);
@@ -157,20 +103,18 @@ export class ModelVersionForm implements OnInit {
   readonly usageStates = signal<Map<UsageGroup, UsageState>>(new Map());
 
   readonly usageOptions = Object.entries(DATASET_USAGE_LABELS);
+  readonly versionLabel = versionLabel;
 
   readonly cancelLink = computed(() => ['/models', this.id()]);
 
-  readonly form = this.fb.group(
-    {
-      version_number: [null as number | null, [Validators.required, positiveInteger]],
-      artifact_uri: ['', [Validators.required, Validators.maxLength(2048), validS3Uri]],
-      checksum: ['', [Validators.required, Validators.pattern(/^[a-f0-9]{64}$/)]],
-      dataset_usages: this.fb.array<UsageGroup>([], { validators: [validDatasetUsages] }),
-    },
-    {
-      validators: [matchingVersion],
-    },
-  );
+  readonly form = this.fb.group({
+    version_label: ['', validVersionLabel],
+    algorithm: ['', Validators.maxLength(160)],
+    status_id: [''],
+    artifact_uri: ['', [Validators.required, Validators.maxLength(2048), validVersionReference]],
+    checksum: ['', Validators.pattern(CHECKSUM_PATTERN)],
+    dataset_usages: this.fb.array<UsageGroup>([], { validators: [validDatasetUsages] }),
+  });
 
   get usages() {
     return this.form.controls.dataset_usages;
@@ -188,6 +132,23 @@ export class ModelVersionForm implements OnInit {
     this.addUsage();
     this.loadModel();
     this.loadDatasets();
+    this.loadStatuses();
+  }
+
+  loadStatuses(): void {
+    this.statusState.set('loading');
+    this.modelService.listCatalog('model_status', false).subscribe({
+      next: (statuses) => {
+        this.statusOptions.set(statuses);
+        this.statusState.set('ready');
+      },
+      error: () => this.statusState.set('error'),
+    });
+  }
+
+  selectNewStatus(entry: ModelCatalogEntry): void {
+    this.statusOptions.update((entries) => [...entries, entry]);
+    this.form.controls.status_id.setValue(entry.id);
   }
 
   loadModel(): void {
@@ -377,24 +338,24 @@ export class ModelVersionForm implements OnInit {
       return 'Este campo es obligatorio.';
     }
 
-    if (control.hasError('positiveInteger')) {
-      return 'Introduce un entero entre 1 y 2147483647.';
-    }
-
     if (control.hasError('maxlength')) {
-      return 'La referencia supera la longitud permitida.';
+      if (field === 'algorithm') {
+        return 'El algoritmo puede tener como máximo 160 caracteres.';
+      }
+      return field === 'version_label'
+        ? 'La etiqueta puede tener como máximo 100 caracteres.'
+        : 'La referencia supera la longitud permitida.';
     }
 
-    if (control.hasError('invalidS3Uri')) {
-      return 'Introduce una referencia S3 válida a un objeto.';
+    if (control.hasError('invalidReference')) {
+      return 'Introduce una referencia HTTPS o s3:// válida.';
     }
 
     if (control.hasError('pattern')) {
       return 'Introduce un SHA-256 de 64 caracteres hexadecimales en minúsculas.';
     }
-
-    if (field === 'artifact_uri' && this.form.hasError('versionSegment')) {
-      return `Incluye el segmento v${this.form.controls.version_number.value} antes del archivo.`;
+    if (control.hasError('invalidLabel')) {
+      return 'Introduce una etiqueta válida.';
     }
 
     return '';
@@ -439,7 +400,7 @@ export class ModelVersionForm implements OnInit {
   }
 
   save(): void {
-    if (this.saving() || this.loadState() !== 'ready') {
+    if (this.saving() || this.loadState() !== 'ready' || this.statusState() !== 'ready') {
       return;
     }
 
@@ -456,14 +417,23 @@ export class ModelVersionForm implements OnInit {
     const value = this.form.getRawValue();
 
     const payload: ModelVersionCreatePayload = {
-      version_number: value.version_number!,
+      version_label: value.version_label.trim(),
       artifact_uri: value.artifact_uri,
-      checksum: value.checksum,
       dataset_usages: value.dataset_usages.map((usage) => ({
         dataset_version_id: usage.dataset_version_id,
         usage_type: usage.usage_type,
       })),
     };
+
+    if (value.checksum) {
+      payload.checksum = value.checksum;
+    }
+    if (value.algorithm.trim()) {
+      payload.algorithm = value.algorithm.trim();
+    }
+    if (value.status_id) {
+      payload.status_id = value.status_id;
+    }
 
     this.saving.set(true);
     this.form.disable({ emitEvent: false });
@@ -483,26 +453,20 @@ export class ModelVersionForm implements OnInit {
   }
 
   private handleError(response: HttpErrorResponse): void {
-    const problem = response.error as ApiProblem | null;
+    const problem = readFormProblem(response.error);
 
     if (response.status === 409) {
       this.serverErrors.set({
-        '/version_number': 'El número de versión ya existe para este modelo.',
+        '/version_label': problem.detail || 'La etiqueta de versión ya existe para este modelo.',
       });
 
-      this.submitError.set('El número de versión debe ser único.');
+      this.submitError.set('La etiqueta de versión debe ser única.');
       return;
     }
 
-    if (response.status === 422) {
-      const errors: Record<string, string> = {};
-
-      for (const error of problem?.errors ?? []) {
-        errors[error.field] = error.message;
-      }
-
-      this.serverErrors.set(errors);
-      this.submitError.set(problem?.detail || 'Revisa los campos indicados.');
+    if (response.status === 400 || response.status === 422) {
+      this.serverErrors.set(problem.fields);
+      this.submitError.set(problem.fields[''] || problem.detail || 'Revisa los campos indicados.');
       return;
     }
 

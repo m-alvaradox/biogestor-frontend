@@ -7,6 +7,8 @@ import {
   DatasetDetail,
   DatasetPage,
   DatasetUpdatePayload,
+  DatasetVersion,
+  DatasetVersionCreatePayload,
   DatasetVersionPage,
   LinkedModelVersionPage,
 } from '../models/dataset';
@@ -31,8 +33,11 @@ export function deleteErrorMessage(error: HttpErrorResponse): string {
 export class DatasetService {
   private readonly http = inject(HttpClient);
 
-  list(page?: number): Observable<DatasetPage> {
-    const params = page === undefined ? new HttpParams() : new HttpParams().set('page', page);
+  list(page?: number, typeId?: string): Observable<DatasetPage> {
+    let params = page === undefined ? new HttpParams() : new HttpParams().set('page', page);
+    if (typeId) {
+      params = params.set('type_id', typeId);
+    }
 
     return this.http.get<DatasetPage>(DATASETS_URL, { params });
   }
@@ -61,6 +66,17 @@ export class DatasetService {
     }
 
     return this.http.get<DatasetVersionPage>(`${DATASETS_URL}${datasetId}/versions/`, { params });
+  }
+
+  createVersion(
+    datasetId: number,
+    payload: DatasetVersionCreatePayload,
+  ): Observable<DatasetVersion> {
+    return this.http.post<DatasetVersion>(`${DATASETS_URL}${datasetId}/versions/`, payload);
+  }
+
+  deleteVersion(datasetId: number, versionId: string): Observable<void> {
+    return this.http.delete<void>(`${DATASETS_URL}${datasetId}/versions/${versionId}/`);
   }
 
   listLinkedModels(datasetId: number, cursor?: string): Observable<LinkedModelVersionPage> {
