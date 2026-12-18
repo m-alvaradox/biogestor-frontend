@@ -11,6 +11,8 @@ export const MODEL_VERSION_FORM: PermissionRequirement = [
   'dataset_versions.view',
 ];
 
+export const MODEL_METRICS: PermissionRequirement = ['models.view', 'metric_definitions.view'];
+
 export function userAllows(
   user: Pick<AuthUser, 'is_superuser' | 'permissions'> | null,
   requirement: PermissionRequirement,

@@ -410,6 +410,15 @@ describe('DatasetDetailPage', () => {
       http.expectNone('/api/v1/datasets/5/');
     });
 
+    it('should close the dialog without deleting when the permission is revoked', () => {
+      granted.set(['datasets.view']);
+      fixture.detectChanges();
+
+      expect(dialog()).toBeNull();
+      fixture.componentInstance.confirmDelete();
+      http.expectNone('/api/v1/datasets/5/');
+    });
+
     it('should delete the dataset and return to the catalog', () => {
       dialogButton('Eliminar').click();
       fixture.detectChanges();
@@ -776,6 +785,48 @@ describe('DatasetDetailPage', () => {
       fixture.detectChanges();
 
       expect(rows('Historial de versiones')).toHaveLength(1);
+    });
+
+    it('should hide the loaded histories and open dialogs when the permissions are revoked', () => {
+      granted.update((codes) => [...codes, 'dataset_versions.delete']);
+      load();
+      versionsRequest().flush({
+        items: [{ ...versionsPage.items[0], has_links: false }],
+        next_cursor: null,
+      });
+      linkedRequest().flush(linkedPage);
+      usersRequest().flush([]);
+      fixture.detectChanges();
+      button('Historial de versiones', 'Eliminar').click();
+      fixture.detectChanges();
+      expect(fixture.nativeElement.querySelector('[role="alertdialog"]')).not.toBeNull();
+
+      granted.set(['datasets.view']);
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.querySelector('[role="alertdialog"]')).toBeNull();
+      expect(fixture.nativeElement.querySelector('tbody')).toBeNull();
+      expect(text()).not.toContain('AquaVoice');
+    });
+
+    it('should close the version dialog when only the history permission is revoked', () => {
+      granted.update((codes) => [...codes, 'dataset_versions.delete']);
+      load();
+      versionsRequest().flush({
+        items: [{ ...versionsPage.items[0], has_links: false }],
+        next_cursor: null,
+      });
+      fixture.detectChanges();
+      button('Historial de versiones', 'Eliminar').click();
+      fixture.detectChanges();
+
+      granted.update((codes) => codes.filter((code) => code !== 'dataset_versions.view'));
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.querySelector('[role="alertdialog"]')).toBeNull();
+      expect(text()).not.toContain('revision-diciembre');
+      fixture.componentInstance.confirmDeleteVersion();
+      http.expectNone('/api/v1/datasets/5/versions/snapshot-2/');
     });
 
     it('should list the linked models with their usage of the dataset', () => {

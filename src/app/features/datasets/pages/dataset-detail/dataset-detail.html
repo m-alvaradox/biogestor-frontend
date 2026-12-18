@@ -53,7 +53,7 @@
     }
 
     <app-confirm-dialog
-      [open]="confirmingDelete()"
+      [open]="confirmingDelete() && canDeleteDataset()"
       title="Eliminar dataset"
       [message]="'¿Eliminar «' + dataset.name + '»? Esta acción no se puede deshacer.'"
       [busy]="deleting()"
@@ -116,7 +116,7 @@
       @if (versionDeleteSuccess()) {
         <p class="success-message" role="status">{{ versionDeleteSuccess() }}</p>
       }
-      @if (versionToDelete(); as version) {
+      @if (canDeleteDatasetVersions() && versionToDelete(); as version) {
         <app-confirm-dialog
           [open]="true"
           title="Eliminar versión del dataset"
@@ -128,7 +128,7 @@
         />
       }
 
-      @if (versions().length) {
+      @if (canViewVersions() && versions().length) {
         <div class="table-container">
           <table>
             <thead>
@@ -215,7 +215,7 @@
     <section class="card list-card" aria-labelledby="linked-title">
       <h2 id="linked-title">Modelos vinculados</h2>
 
-      @if (linkedModels().length) {
+      @if (canViewLinkedModels() && linkedModels().length) {
         <div class="table-container">
           <table>
             <thead>

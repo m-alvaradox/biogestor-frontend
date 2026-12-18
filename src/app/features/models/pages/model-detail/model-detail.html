@@ -33,6 +33,13 @@
         >
           Editar modelo
         </a>
+        <a
+          *appHasPermission="modelMetrics"
+          [routerLink]="['/models', model.id, 'metrics']"
+          class="btn-secondary"
+        >
+          Métricas
+        </a>
         <button
           *appHasPermission="'models.delete'"
           type="button"
@@ -45,7 +52,7 @@
     </header>
 
     <app-confirm-dialog
-      [open]="confirmingDelete()"
+      [open]="confirmingDelete() && canDeleteModel()"
       title="Eliminar modelo"
       [message]="'¿Eliminar «' + model.name + '»? Esta acción no se puede deshacer.'"
       [busy]="deletingModel()"
@@ -102,7 +109,7 @@
       @if (versionDeleteSuccess()) {
         <p class="versions-state" role="status">{{ versionDeleteSuccess() }}</p>
       }
-      @if (versionToDelete(); as version) {
+      @if (canDeleteVersions() && versionToDelete(); as version) {
         <app-confirm-dialog
           [open]="true"
           title="Eliminar versión del modelo"
@@ -114,7 +121,7 @@
         />
       }
 
-      @if (versions().length) {
+      @if (canViewVersions() && versions().length) {
         <div class="table-container">
           <table>
             <thead>

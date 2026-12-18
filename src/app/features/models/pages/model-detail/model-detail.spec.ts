@@ -154,6 +154,64 @@ describe('ModelDetail', () => {
     expect(root.querySelectorAll('tbody tr')).toHaveLength(2);
   });
 
+  it('should hide the loaded history and open dialogs when the permissions are revoked', () => {
+    granted.set(MODEL_MANAGEMENT);
+    const page = versionPage(null, [1, 2]);
+    page.items[0].dataset_usages = [];
+    respondModel();
+    respondVersions(page);
+
+    const root = fixture.nativeElement as HTMLElement;
+    root.querySelector<HTMLButtonElement>('button[aria-label^="Eliminar versión"]')!.click();
+    fixture.detectChanges();
+    expect(root.querySelector('[role="alertdialog"]')).not.toBeNull();
+
+    granted.set(['models.view']);
+    fixture.detectChanges();
+
+    expect(root.querySelector('[role="alertdialog"]')).toBeNull();
+    expect(root.querySelector('table')).toBeNull();
+    expect(text()).not.toContain('2.1.0');
+  });
+
+  it('should close the version dialog when only the history permission is revoked', () => {
+    granted.set(MODEL_MANAGEMENT);
+    const page = versionPage(null, [1, 2]);
+    page.items[0].dataset_usages = [];
+    respondModel();
+    respondVersions(page);
+
+    const root = fixture.nativeElement as HTMLElement;
+    root.querySelector<HTMLButtonElement>('button[aria-label^="Eliminar versión"]')!.click();
+    fixture.detectChanges();
+
+    granted.set(MODEL_MANAGEMENT.filter((code) => code !== 'model_versions.view'));
+    fixture.detectChanges();
+
+    expect(root.querySelector('[role="alertdialog"]')).toBeNull();
+    expect(text()).not.toContain('2.1.0');
+    fixture.componentInstance.confirmDeleteVersion();
+    http.expectNone(`${VERSIONS_URL}version-1/`);
+  });
+
+  it('should close the model deletion dialog when the permission is revoked', () => {
+    granted.set(MODEL_MANAGEMENT);
+    respondModel();
+    respondVersions(versionPage(null, []));
+
+    button('Eliminar modelo')!.click();
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('[role="alertdialog"]')).not.toBeNull();
+
+    granted.set(VIEWER);
+    fixture.detectChanges();
+
+    expect(root.querySelector('[role="alertdialog"]')).toBeNull();
+    fixture.componentInstance.confirmDeleteModel();
+    http.expectNone(MODEL_URL);
+  });
+
   it('should display catalog type and subtype without the category', () => {
     respondModel({
       ...model,
@@ -240,6 +298,18 @@ describe('ModelDetail', () => {
     expect(link('Editar modelo')).toBeUndefined();
     expect(button('Eliminar modelo')).toBeUndefined();
     expect(fixture.nativeElement.textContent).not.toContain('Acciones');
+  });
+
+  it('should link to the metrics only with permission to view metric definitions', () => {
+    respondModel();
+    respondVersions(versionPage(null, []));
+
+    expect(link('Métricas')).toBeUndefined();
+
+    granted.set([...VIEWER, 'metric_definitions.view']);
+    fixture.detectChanges();
+
+    expect(link('Métricas')?.getAttribute('href')).toBe(`/models/${MODEL_ID}/metrics`);
   });
 
   it('should not request the history without permission to view versions', () => {

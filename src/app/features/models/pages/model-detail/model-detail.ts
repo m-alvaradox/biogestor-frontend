@@ -15,7 +15,7 @@ import {
 } from '../../models/ml-model-labels';
 import { MlModelService, loadErrorMessage } from '../../services/ml-model';
 import { AuthService } from '../../../../core/auth/auth.service';
-import { MODEL_VERSION_FORM } from '../../../../core/auth/permissions';
+import { MODEL_METRICS, MODEL_VERSION_FORM } from '../../../../core/auth/permissions';
 import { ExternalReference } from '../../../../shared/ui/external-reference/external-reference';
 import { ConfirmDialog } from '../../../../shared/ui/confirm-dialog/confirm-dialog';
 import { HasPermission } from '../../../../shared/directives/has-permission';
@@ -75,8 +75,12 @@ export class ModelDetail implements OnInit {
 
   readonly canViewVersions = computed(() => this.authService.allows('model_versions.view'));
   readonly canOpenDatasets = computed(() => this.authService.allows('datasets.view'));
-  readonly canDeleteVersions = computed(() => this.authService.allows('model_versions.delete'));
+  readonly canDeleteVersions = computed(() =>
+    this.authService.allows(['model_versions.view', 'model_versions.delete']),
+  );
+  readonly canDeleteModel = computed(() => this.authService.allows('models.delete'));
   readonly modelVersionForm = MODEL_VERSION_FORM;
+  readonly modelMetrics = MODEL_METRICS;
 
   ngOnInit(): void {
     this.load();
@@ -93,7 +97,7 @@ export class ModelDetail implements OnInit {
 
   confirmDeleteModel(): void {
     const model = this.model();
-    if (!model || !this.authService.allows('models.delete') || this.deletingModel()) {
+    if (!model || !this.canDeleteModel() || this.deletingModel()) {
       return;
     }
 

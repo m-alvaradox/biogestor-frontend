@@ -2,6 +2,7 @@ import { Component } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 import { Sidebar } from '../sidebar/sidebar';
 import { Navbar } from '../navbar/navbar';
+import { revalidateRouteOnPermissionChange } from '../../auth/route-permissions';
 
 @Component({
   imports: [RouterOutlet, Sidebar, Navbar],
@@ -9,4 +10,8 @@ import { Navbar } from '../navbar/navbar';
   styleUrl: './app-layout.scss',
   templateUrl: './app-layout.html',
 })
-export class AppLayout {}
+export class AppLayout {
+  constructor() {
+    revalidateRouteOnPermissionChange();
+  }
+}

@@ -1,0 +1,222 @@
+<main class="settings">
+  <h1>Configuración</h1>
+  <section class="card" aria-labelledby="organization-title">
+    <h2 id="organization-title">Organización</h2>
+    @if (organizationLoading()) {
+      <p role="status">Cargando organización…</p>
+    } @else if (organization(); as current) {
+      <p class="muted">Nombre actual: {{ current.name }}</p>
+      <form
+        *appHasPermission="admin"
+        [formGroup]="organizationForm"
+        (ngSubmit)="saveOrganization()"
+      >
+        <fieldset [disabled]="organizationSaving()">
+          <label for="organization-name">Nombre de la organización</label>
+          <div class="inline">
+            <input id="organization-name" formControlName="name" maxlength="150" required />
+            <button
+              class="primary"
+              type="submit"
+              [disabled]="organizationName.invalid || organizationName.pristine"
+            >
+              {{ organizationSaving() ? 'Guardando…' : 'Guardar organización' }}
+            </button>
+          </div>
+          @if (organizationName.touched && organizationName.invalid) {
+            <p class="error">Ingresa un nombre de hasta 150 caracteres.</p>
+          }
+        </fieldset>
+      </form>
+    }
+    @if (organizationError()) {
+      <p class="error" role="alert">{{ organizationError() }}</p>
+      @if (!organization()) {
+        <button type="button" (click)="loadOrganization()">Reintentar organización</button>
+      }
+    }
+    @if (organizationSuccess()) {
+      <p class="success" role="status">{{ organizationSuccess() }}</p>
+    }
+  </section>
+
+  <section class="card" aria-labelledby="catalog-title">
+    <h2 id="catalog-title">Catálogos</h2>
+    <fieldset class="filters" [disabled]="saving() || deleting() || editorOpen() || !!toDelete()">
+      <label>
+        Categoría
+        <select
+          #categorySelect
+          [value]="category()"
+          (change)="changeCategory(categorySelect.value)"
+        >
+          @for (option of categories; track option[0]) {
+            <option [value]="option[0]">{{ option[1] }}</option>
+          }
+        </select>
+      </label>
+      @if (isSubtype()) {
+        <label>
+          Tipo de modelo
+          <select #parentSelect [value]="parent()" (change)="parent.set(parentSelect.value)">
+            <option value="">Todos los tipos</option>
+            @for (type of types(); track type.id) {
+              <option [value]="type.id">
+                {{ type.name }}{{ type.is_active ? '' : ' (inactivo)' }}
+              </option>
+            }
+          </select>
+        </label>
+      }
+      <label class="checkbox">
+        <input
+          #inactiveCheckbox
+          type="checkbox"
+          [checked]="includeInactive()"
+          (change)="includeInactive.set(inactiveCheckbox.checked)"
+        />
+        Mostrar etiquetas inactivas
+      </label>
+    </fieldset>
+
+    <button
+      *appHasPermission="admin"
+      class="primary"
+      type="button"
+      (click)="openEditor()"
+      [disabled]="
+        catalogLoading() ||
+        !!catalogError() ||
+        editorOpen() ||
+        !!toDelete() ||
+        (isSubtype() && !parentOptions().length)
+      "
+    >
+      Nueva etiqueta
+    </button>
+
+    @if (catalogSuccess()) {
+      <p class="success" role="status">{{ catalogSuccess() }}</p>
+    }
+    @if (catalogLoading()) {
+      <p role="status">Cargando etiquetas…</p>
+    } @else if (catalogError()) {
+      <p class="error" role="alert">{{ catalogError() }}</p>
+      <button type="button" (click)="reloadCatalog()">Reintentar catálogo</button>
+    } @else if (!labels().length) {
+      <p class="muted">No hay etiquetas para los filtros seleccionados.</p>
+    } @else {
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Etiqueta</th>
+              @if (isSubtype()) {
+                <th scope="col">Tipo</th>
+              }
+              <th scope="col">Estado</th>
+              <th scope="col">Orden</th>
+              <th *appHasPermission="admin" scope="col">Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (label of labels(); track label.id) {
+              <tr>
+                <td>{{ label.name }}</td>
+                @if (isSubtype()) {
+                  <td>{{ parentNames().get(label.parent_id ?? '') ?? '—' }}</td>
+                }
+                <td>
+                  <span class="badge" [class.inactive]="!label.is_active">{{
+                    label.is_active ? 'Activa' : 'Inactiva'
+                  }}</span>
+                </td>
+                <td>{{ label.sort_order }}</td>
+                <td *appHasPermission="admin">
+                  <div class="inline">
+                    <button
+                      type="button"
+                      [attr.aria-label]="'Editar ' + label.name"
+                      [disabled]="editorOpen() || !!toDelete()"
+                      (click)="openEditor(label)"
+                    >
+                      Editar
+                    </button>
+                    <button
+                      type="button"
+                      class="danger"
+                      [attr.aria-label]="'Eliminar ' + label.name"
+                      [disabled]="editorOpen() || !!toDelete()"
+                      (click)="deleteError.set(''); catalogSuccess.set(''); toDelete.set(label)"
+                    >
+                      Eliminar
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+
+    <ng-container *appHasPermission="admin">
+      @if (editorOpen()) {
+        <form class="editor" [formGroup]="labelForm" (ngSubmit)="saveLabel()">
+          <h3>{{ editing() ? 'Editar etiqueta' : 'Nueva etiqueta' }}</h3>
+          <fieldset [disabled]="saving()">
+            <label>Nombre <input formControlName="name" maxlength="100" required /></label>
+            @if (labelForm.controls.name.touched && labelForm.controls.name.invalid) {
+              <p class="error">Ingresa un nombre de hasta 100 caracteres.</p>
+            }
+            @if (isSubtype()) {
+              <label
+                >Tipo padre
+                <select formControlName="parent_id">
+                  <option value="">Selecciona un tipo</option>
+                  @for (type of parentOptions(); track type.id) {
+                    <option [value]="type.id">
+                      {{ type.name }}{{ type.is_active ? '' : ' (inactivo)' }}
+                    </option>
+                  }
+                </select>
+              </label>
+              @if (labelForm.controls.parent_id.touched && !labelForm.controls.parent_id.value) {
+                <p class="error">Selecciona un tipo padre.</p>
+              }
+            }
+            @if (editing()) {
+              <label>Orden <input type="number" step="1" formControlName="sort_order" /></label>
+              @if (labelForm.controls.sort_order.touched && labelForm.controls.sort_order.invalid) {
+                <p class="error">El orden debe ser un entero entre −2147483648 y 2147483647.</p>
+              }
+              <label class="checkbox"
+                ><input type="checkbox" formControlName="is_active" /> Etiqueta activa</label
+              >
+            }
+            <div class="inline">
+              <button class="primary" type="submit">
+                {{ saving() ? 'Guardando…' : 'Guardar etiqueta' }}
+              </button>
+              <button type="button" (click)="editorOpen.set(false)">Cancelar</button>
+            </div>
+          </fieldset>
+          @if (editorError()) {
+            <p class="error" role="alert">{{ editorError() }}</p>
+          }
+        </form>
+      }
+      @if (toDelete(); as label) {
+        <app-confirm-dialog
+          [open]="true"
+          title="Eliminar etiqueta"
+          [message]="'¿Eliminar «' + label.name + '»?'"
+          [busy]="deleting()"
+          [error]="deleteError()"
+          (confirmed)="confirmDelete()"
+          (cancelled)="toDelete.set(null)"
+        />
+      }
+    </ng-container>
+  </section>
+</main>

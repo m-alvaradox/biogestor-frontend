@@ -1,7 +1,8 @@
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
+import { AuthService } from '../../../../core/auth/auth.service';
 import { HasPermission } from '../../../../shared/directives/has-permission';
 import { ConfirmDialog } from '../../../../shared/ui/confirm-dialog/confirm-dialog';
 import { ModelCatalogEntry } from '../../../models/models/ml-model';
@@ -27,6 +28,8 @@ import { DatasetService, deleteErrorMessage } from '../../services/dataset';
 export class DatasetList implements OnInit {
   private readonly datasetService = inject(DatasetService);
   private readonly catalogService = inject(MlModelService);
+  private readonly authService = inject(AuthService);
+  readonly canDelete = computed(() => this.authService.allows('datasets.delete'));
 
   private readonly navigationState = inject(Router).currentNavigation()?.extras.state;
 
@@ -66,7 +69,7 @@ export class DatasetList implements OnInit {
   confirmDelete(): void {
     const dataset = this.pendingDelete();
 
-    if (!dataset) {
+    if (!dataset || !this.canDelete()) {
       return;
     }
 

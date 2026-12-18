@@ -281,6 +281,15 @@ describe('DatasetList', () => {
       http.expectNone('/api/v1/datasets/2/');
     });
 
+    it('should close the dialog without deleting when the permission is revoked', () => {
+      granted.set(['datasets.view']);
+      fixture.detectChanges();
+
+      expect(dialog()).toBeNull();
+      fixture.componentInstance.confirmDelete();
+      http.expectNone('/api/v1/datasets/2/');
+    });
+
     it('should remove the row and confirm the deletion', () => {
       dialogButton('Eliminar').click();
 

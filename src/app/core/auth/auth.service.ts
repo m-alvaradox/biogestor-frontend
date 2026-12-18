@@ -19,6 +19,12 @@ export type { LoginCredentials } from './auth.models';
 
 const AUTH_URL = '/api/v1/auth';
 
+export class StaleSessionError extends Error {
+  constructor() {
+    super('La sesión cambió durante la renovación.');
+  }
+}
+
 @Injectable({
   providedIn: 'root',
 })
@@ -35,6 +41,7 @@ export class AuthService {
   );
 
   private refreshInFlight: Observable<string> | null = null;
+  private sessionGeneration = 0;
 
   login(credentials: LoginCredentials): Observable<void> {
     return this.prepareCsrf().pipe(
@@ -42,6 +49,7 @@ export class AuthService {
         this.http.post<LoginResponse>(`${AUTH_URL}/login/`, credentials, { withCredentials: true }),
       ),
       tap((response) => {
+        this.resetSession();
         this.accessToken.set(response.access);
         this.currentUser.set(response.user);
       }),
@@ -57,23 +65,52 @@ export class AuthService {
   }
 
   refresh(): Observable<string> {
-    this.refreshInFlight ??= this.prepareCsrf().pipe(
+    if (this.refreshInFlight) {
+      return this.refreshInFlight;
+    }
+
+    const generation = this.sessionGeneration;
+    const isCurrent = () => generation === this.sessionGeneration;
+
+    const renewal: Observable<string> = this.prepareCsrf().pipe(
       switchMap(() =>
         this.http.post<{ access: string }>(`${AUTH_URL}/refresh/`, null, { withCredentials: true }),
       ),
-      map((response) => response.access),
-      tap((access) => this.accessToken.set(access)),
+      switchMap(({ access }) =>
+        this.http
+          .get<AuthUser>(`${AUTH_URL}/me/`, {
+            headers: { Authorization: `Bearer ${access}` },
+          })
+          .pipe(map((user) => ({ access, user }))),
+      ),
+      map(({ access, user }) => {
+        if (!isCurrent()) {
+          throw new StaleSessionError();
+        }
+
+        this.accessToken.set(access);
+        this.currentUser.set(user);
+        return access;
+      }),
       catchError((error: unknown) => {
+        if (!isCurrent()) {
+          return throwError(() =>
+            error instanceof StaleSessionError ? error : new StaleSessionError(),
+          );
+        }
         this.clearSession();
         return throwError(() => error);
       }),
       finalize(() => {
-        this.refreshInFlight = null;
+        if (this.refreshInFlight === renewal) {
+          this.refreshInFlight = null;
+        }
       }),
       shareReplay(1),
     );
 
-    return this.refreshInFlight;
+    this.refreshInFlight = renewal;
+    return renewal;
   }
 
   restoreSession(): Observable<boolean> {
@@ -82,13 +119,8 @@ export class AuthService {
     }
 
     return this.refresh().pipe(
-      switchMap(() => this.http.get<AuthUser>(`${AUTH_URL}/me/`)),
-      tap((user) => this.currentUser.set(user)),
       map(() => true),
-      catchError(() => {
-        this.clearSession();
-        return of(false);
-      }),
+      catchError(() => of(false)),
     );
   }
 
@@ -96,13 +128,23 @@ export class AuthService {
     return userAllows(this.user(), requirement);
   }
 
+  sessionId(): number {
+    return this.sessionGeneration;
+  }
+
   getAccessToken(): string | null {
     return this.accessToken();
   }
 
   clearSession(): void {
+    this.resetSession();
     this.accessToken.set(null);
     this.currentUser.set(null);
+  }
+
+  private resetSession(): void {
+    this.sessionGeneration++;
+    this.refreshInFlight = null;
   }
 
   private prepareCsrf(): Observable<void> {
