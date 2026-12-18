@@ -20,7 +20,7 @@
   }
 
   <app-confirm-dialog
-    [open]="pendingDelete() !== null"
+    [open]="pendingDelete() !== null && canDelete()"
     title="Eliminar dataset"
     [message]="'¿Eliminar «' + pendingDelete()?.name + '»? Esta acción no se puede deshacer.'"
     [busy]="deleting()"

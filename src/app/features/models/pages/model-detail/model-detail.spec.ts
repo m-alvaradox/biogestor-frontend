@@ -174,6 +174,26 @@ describe('ModelDetail', () => {
     expect(text()).not.toContain('2.1.0');
   });
 
+  it('should close the version dialog when only the history permission is revoked', () => {
+    granted.set(MODEL_MANAGEMENT);
+    const page = versionPage(null, [1, 2]);
+    page.items[0].dataset_usages = [];
+    respondModel();
+    respondVersions(page);
+
+    const root = fixture.nativeElement as HTMLElement;
+    root.querySelector<HTMLButtonElement>('button[aria-label^="Eliminar versión"]')!.click();
+    fixture.detectChanges();
+
+    granted.set(MODEL_MANAGEMENT.filter((code) => code !== 'model_versions.view'));
+    fixture.detectChanges();
+
+    expect(root.querySelector('[role="alertdialog"]')).toBeNull();
+    expect(text()).not.toContain('2.1.0');
+    fixture.componentInstance.confirmDeleteVersion();
+    http.expectNone(`${VERSIONS_URL}version-1/`);
+  });
+
   it('should close the model deletion dialog when the permission is revoked', () => {
     granted.set(MODEL_MANAGEMENT);
     respondModel();

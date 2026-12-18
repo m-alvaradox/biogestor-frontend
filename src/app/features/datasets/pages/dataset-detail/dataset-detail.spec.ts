@@ -809,6 +809,26 @@ describe('DatasetDetailPage', () => {
       expect(text()).not.toContain('AquaVoice');
     });
 
+    it('should close the version dialog when only the history permission is revoked', () => {
+      granted.update((codes) => [...codes, 'dataset_versions.delete']);
+      load();
+      versionsRequest().flush({
+        items: [{ ...versionsPage.items[0], has_links: false }],
+        next_cursor: null,
+      });
+      fixture.detectChanges();
+      button('Historial de versiones', 'Eliminar').click();
+      fixture.detectChanges();
+
+      granted.update((codes) => codes.filter((code) => code !== 'dataset_versions.view'));
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.querySelector('[role="alertdialog"]')).toBeNull();
+      expect(text()).not.toContain('revision-diciembre');
+      fixture.componentInstance.confirmDeleteVersion();
+      http.expectNone('/api/v1/datasets/5/versions/snapshot-2/');
+    });
+
     it('should list the linked models with their usage of the dataset', () => {
       load();
       versionsRequest().flush(empty);

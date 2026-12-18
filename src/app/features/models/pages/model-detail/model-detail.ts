@@ -75,7 +75,9 @@ export class ModelDetail implements OnInit {
 
   readonly canViewVersions = computed(() => this.authService.allows('model_versions.view'));
   readonly canOpenDatasets = computed(() => this.authService.allows('datasets.view'));
-  readonly canDeleteVersions = computed(() => this.authService.allows('model_versions.delete'));
+  readonly canDeleteVersions = computed(() =>
+    this.authService.allows(['model_versions.view', 'model_versions.delete']),
+  );
   readonly canDeleteModel = computed(() => this.authService.allows('models.delete'));
   readonly modelVersionForm = MODEL_VERSION_FORM;
   readonly modelMetrics = MODEL_METRICS;
