@@ -1,7 +1,14 @@
 import { TestBed } from '@angular/core/testing';
-import { provideHttpClient, HttpErrorResponse } from '@angular/common/http';
+import {
+  HttpClient,
+  HttpErrorResponse,
+  provideHttpClient,
+  withInterceptors,
+} from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { Router } from '@angular/router';
 
+import { authInterceptor } from './auth.interceptor';
 import { AuthService } from './auth.service';
 import { AuthUser } from './auth.models';
 
@@ -357,5 +364,89 @@ describe('AuthService', () => {
 
     expect(results).toEqual([false]);
     expect(service.getAccessToken()).toBeNull();
+  });
+
+  it('debe descartar una renovación que responde después de cerrar la sesión', () => {
+    authenticate();
+
+    const errors: unknown[] = [];
+    service.refresh().subscribe({ error: (error: unknown) => errors.push(error) });
+    expectRefresh();
+    const profileRequest = httpMock.expectOne('/api/v1/auth/me/');
+
+    service.clearSession();
+    profileRequest.flush(MOCK_USER);
+
+    expect(errors).toHaveLength(1);
+    expect(service.getAccessToken()).toBeNull();
+    expect(service.user()).toBeNull();
+  });
+
+  it('no debe reutilizar una renovación pendiente de la sesión anterior', () => {
+    authenticate();
+
+    service.refresh().subscribe({ error: () => undefined });
+    expectRefresh();
+    const staleProfile = httpMock.expectOne('/api/v1/auth/me/');
+
+    service.clearSession();
+    authenticate();
+    staleProfile.flush({ ...MOCK_USER, permissions: [] });
+
+    expect(service.getAccessToken()).toBe('access-token-prueba');
+    expect(service.user()).toEqual(MOCK_USER);
+  });
+});
+
+describe('AuthService con el interceptor', () => {
+  let service: AuthService;
+  let http: HttpClient;
+  let httpMock: HttpTestingController;
+  const router = { navigateByUrl: vi.fn() };
+
+  beforeEach(() => {
+    router.navigateByUrl.mockReset();
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors([authInterceptor])),
+        provideHttpClientTesting(),
+        { provide: Router, useValue: router },
+      ],
+    });
+
+    service = TestBed.inject(AuthService);
+    http = TestBed.inject(HttpClient);
+    httpMock = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    httpMock.verify();
+  });
+
+  it('no debe repetir la petición si la renovación responde después de cerrar la sesión', () => {
+    service.login(CREDENTIALS).subscribe();
+    httpMock.expectOne('/api/v1/auth/csrf/').flush({ csrf_token: 'csrf-prueba' });
+    httpMock
+      .expectOne('/api/v1/auth/login/')
+      .flush({ access: 'access-token-prueba', user: MOCK_USER });
+
+    const errors: HttpErrorResponse[] = [];
+    http
+      .get('/api/v1/datasets/')
+      .subscribe({ error: (error: HttpErrorResponse) => errors.push(error) });
+    httpMock
+      .expectOne('/api/v1/datasets/')
+      .flush({ detail: 'Token vencido' }, { status: 401, statusText: 'Unauthorized' });
+
+    httpMock.expectOne('/api/v1/auth/csrf/').flush({ csrf_token: 'csrf-prueba' });
+    httpMock.expectOne('/api/v1/auth/refresh/').flush({ access: 'access-renovado' });
+    const profileRequest = httpMock.expectOne('/api/v1/auth/me/');
+
+    service.clearSession();
+    profileRequest.flush(MOCK_USER);
+
+    httpMock.expectNone('/api/v1/datasets/');
+    expect(errors[0]?.status).toBe(401);
+    expect(service.isAuthenticated()).toBe(false);
   });
 });

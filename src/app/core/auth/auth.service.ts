@@ -35,6 +35,7 @@ export class AuthService {
   );
 
   private refreshInFlight: Observable<string> | null = null;
+  private sessionGeneration = 0;
 
   login(credentials: LoginCredentials): Observable<void> {
     return this.prepareCsrf().pipe(
@@ -42,6 +43,7 @@ export class AuthService {
         this.http.post<LoginResponse>(`${AUTH_URL}/login/`, credentials, { withCredentials: true }),
       ),
       tap((response) => {
+        this.resetSession();
         this.accessToken.set(response.access);
         this.currentUser.set(response.user);
       }),
@@ -57,7 +59,14 @@ export class AuthService {
   }
 
   refresh(): Observable<string> {
-    this.refreshInFlight ??= this.prepareCsrf().pipe(
+    if (this.refreshInFlight) {
+      return this.refreshInFlight;
+    }
+
+    const generation = this.sessionGeneration;
+    const isCurrent = () => generation === this.sessionGeneration;
+
+    const renewal: Observable<string> = this.prepareCsrf().pipe(
       switchMap(() =>
         this.http.post<{ access: string }>(`${AUTH_URL}/refresh/`, null, { withCredentials: true }),
       ),
@@ -66,25 +75,33 @@ export class AuthService {
           .get<AuthUser>(`${AUTH_URL}/me/`, {
             headers: { Authorization: `Bearer ${access}` },
           })
-          .pipe(
-            tap((user) => {
-              this.accessToken.set(access);
-              this.currentUser.set(user);
-            }),
-            map(() => access),
-          ),
+          .pipe(map((user) => ({ access, user }))),
       ),
+      map(({ access, user }) => {
+        if (!isCurrent()) {
+          throw new Error('La sesión cambió durante la renovación.');
+        }
+
+        this.accessToken.set(access);
+        this.currentUser.set(user);
+        return access;
+      }),
       catchError((error: unknown) => {
-        this.clearSession();
+        if (isCurrent()) {
+          this.clearSession();
+        }
         return throwError(() => error);
       }),
       finalize(() => {
-        this.refreshInFlight = null;
+        if (this.refreshInFlight === renewal) {
+          this.refreshInFlight = null;
+        }
       }),
       shareReplay(1),
     );
 
-    return this.refreshInFlight;
+    this.refreshInFlight = renewal;
+    return renewal;
   }
 
   restoreSession(): Observable<boolean> {
@@ -94,10 +111,7 @@ export class AuthService {
 
     return this.refresh().pipe(
       map(() => true),
-      catchError(() => {
-        this.clearSession();
-        return of(false);
-      }),
+      catchError(() => of(false)),
     );
   }
 
@@ -110,8 +124,14 @@ export class AuthService {
   }
 
   clearSession(): void {
+    this.resetSession();
     this.accessToken.set(null);
     this.currentUser.set(null);
+  }
+
+  private resetSession(): void {
+    this.sessionGeneration++;
+    this.refreshInFlight = null;
   }
 
   private prepareCsrf(): Observable<void> {
