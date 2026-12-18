@@ -494,4 +494,24 @@ describe('AuthService con el interceptor', () => {
     expect(service.getAccessToken()).toBe('access-b');
     expect(service.user()?.id).toBe(6);
   });
+
+  it('no debe enviar a /login la sesión nueva si la renovación anterior responde con error', () => {
+    signIn('access-a', MOCK_USER);
+    http.get('/api/v1/datasets/').subscribe({ error: () => undefined });
+    httpMock
+      .expectOne('/api/v1/datasets/')
+      .flush({ detail: 'Token vencido' }, { status: 401, statusText: 'Unauthorized' });
+    httpMock.expectOne('/api/v1/auth/csrf/').flush({ csrf_token: 'csrf-prueba' });
+    httpMock.expectOne('/api/v1/auth/refresh/').flush({ access: 'access-renovado' });
+    const staleProfile = httpMock.expectOne('/api/v1/auth/me/');
+
+    service.clearSession();
+    signIn('access-b', { ...MOCK_USER, id: 6 });
+    staleProfile.flush(null, { status: 500, statusText: 'Error' });
+
+    httpMock.expectNone('/api/v1/datasets/');
+    expect(router.navigateByUrl).not.toHaveBeenCalled();
+    expect(service.getAccessToken()).toBe('access-b');
+    expect(service.user()?.id).toBe(6);
+  });
 });

@@ -93,9 +93,12 @@ export class AuthService {
         return access;
       }),
       catchError((error: unknown) => {
-        if (isCurrent()) {
-          this.clearSession();
+        if (!isCurrent()) {
+          return throwError(() =>
+            error instanceof StaleSessionError ? error : new StaleSessionError(),
+          );
         }
+        this.clearSession();
         return throwError(() => error);
       }),
       finalize(() => {
