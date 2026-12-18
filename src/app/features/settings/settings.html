@@ -6,7 +6,11 @@
       <p role="status">Cargando organización…</p>
     } @else if (organization(); as current) {
       <p class="muted">Nombre actual: {{ current.name }}</p>
-      <form *appHasPermission="admin" [formGroup]="organizationForm" (ngSubmit)="saveOrganization()">
+      <form
+        *appHasPermission="admin"
+        [formGroup]="organizationForm"
+        (ngSubmit)="saveOrganization()"
+      >
         <fieldset [disabled]="organizationSaving()">
           <label for="organization-name">Nombre de la organización</label>
           <div class="inline">

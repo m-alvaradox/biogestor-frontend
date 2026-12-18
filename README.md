@@ -41,24 +41,24 @@ El archivo `proxy.conf.json` redirige las solicitudes `/api/**` al backend en `h
 
 ## Rutas disponibles
 
-| Ruta                                  | Pantalla                                                          |
-| ------------------------------------- | ----------------------------------------------------------------- |
-| `/login`                              | Inicio de sesión                                                  |
-| `/dashboard`                          | Panel principal                                                   |
-| `/datasets`                           | Catálogo de datasets                                              |
-| `/datasets/new`                       | Registro de un dataset                                            |
-| `/datasets/:id`                       | Detalle de un dataset                                             |
-| `/datasets/:id/edit`                  | Edición de un dataset                                             |
-| `/datasets/:id/versions/new`          | Registro de una versión de dataset                                |
-| `/models`                             | Catálogo de modelos                                               |
-| `/models/new`                         | Registro de un modelo                                             |
-| `/models/:id`                         | Detalle de un modelo                                              |
-| `/models/:id/edit`                    | Edición de un modelo                                              |
-| `/models/:id/versions/new`            | Registro de una versión de modelo                                 |
-| `/models/:id/metrics`                 | Métricas de un modelo (provisional)                               |
-| `/integrations`                       | Prueba de integración del Sprint 0 (`/integration` redirige aquí) |
-| `/settings`                           | Configuración de la organización y catálogos de etiquetas         |
-| `/experiments`, `/users`              | Módulos provisionales                                             |
+| Ruta                         | Pantalla                                                          |
+| ---------------------------- | ----------------------------------------------------------------- |
+| `/login`                     | Inicio de sesión                                                  |
+| `/dashboard`                 | Panel principal                                                   |
+| `/datasets`                  | Catálogo de datasets                                              |
+| `/datasets/new`              | Registro de un dataset                                            |
+| `/datasets/:id`              | Detalle de un dataset                                             |
+| `/datasets/:id/edit`         | Edición de un dataset                                             |
+| `/datasets/:id/versions/new` | Registro de una versión de dataset                                |
+| `/models`                    | Catálogo de modelos                                               |
+| `/models/new`                | Registro de un modelo                                             |
+| `/models/:id`                | Detalle de un modelo                                              |
+| `/models/:id/edit`           | Edición de un modelo                                              |
+| `/models/:id/versions/new`   | Registro de una versión de modelo                                 |
+| `/models/:id/metrics`        | Métricas de un modelo (provisional)                               |
+| `/integrations`              | Prueba de integración del Sprint 0 (`/integration` redirige aquí) |
+| `/settings`                  | Configuración de la organización y catálogos de etiquetas         |
+| `/experiments`, `/users`     | Módulos provisionales                                             |
 
 La ruta `/` y las rutas desconocidas abren el primer módulo permitido para el perfil (normalmente `/dashboard`). Cada ruta exige un permiso; ver [Permisos en la interfaz](#permisos-en-la-interfaz).
 
