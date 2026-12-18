@@ -130,11 +130,8 @@ export const routes: Routes = [
       {
         path: 'settings',
         canActivate: [permissionGuard],
-        data: { permission: SUPERUSER, title: 'Configuración' },
-        loadComponent: () =>
-          import('./shared/pages/module-placeholder/module-placeholder').then(
-            (m) => m.ModulePlaceholder,
-          ),
+        data: { permission: SUPERUSER },
+        loadComponent: () => import('./features/settings/settings').then((m) => m.Settings),
       },
       {
         path: 'sin-acceso',
