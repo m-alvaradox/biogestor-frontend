@@ -449,4 +449,49 @@ describe('AuthService con el interceptor', () => {
     expect(errors[0]?.status).toBe(401);
     expect(service.isAuthenticated()).toBe(false);
   });
+
+  function signIn(access: string, user: AuthUser): void {
+    service.login(CREDENTIALS).subscribe();
+    httpMock.expectOne('/api/v1/auth/csrf/').flush({ csrf_token: 'csrf-prueba' });
+    httpMock.expectOne('/api/v1/auth/login/').flush({ access, user });
+  }
+
+  it('no debe repetir con la sesión nueva una petición de la sesión anterior', () => {
+    signIn('access-a', MOCK_USER);
+    const errors: HttpErrorResponse[] = [];
+    http
+      .patch('/api/v1/datasets/7/', { name: 'A' })
+      .subscribe({ error: (error: HttpErrorResponse) => errors.push(error) });
+    const staleRequest = httpMock.expectOne('/api/v1/datasets/7/');
+
+    service.clearSession();
+    signIn('access-b', { ...MOCK_USER, id: 6 });
+    staleRequest.flush({ detail: 'Token vencido' }, { status: 401, statusText: 'Unauthorized' });
+
+    httpMock.expectNone('/api/v1/auth/refresh/');
+    httpMock.expectNone('/api/v1/datasets/7/');
+    expect(errors[0]?.status).toBe(401);
+    expect(service.getAccessToken()).toBe('access-b');
+    expect(router.navigateByUrl).not.toHaveBeenCalled();
+  });
+
+  it('no debe enviar a /login la sesión nueva si falla una renovación anterior', () => {
+    signIn('access-a', MOCK_USER);
+    http.get('/api/v1/datasets/').subscribe({ error: () => undefined });
+    httpMock
+      .expectOne('/api/v1/datasets/')
+      .flush({ detail: 'Token vencido' }, { status: 401, statusText: 'Unauthorized' });
+    httpMock.expectOne('/api/v1/auth/csrf/').flush({ csrf_token: 'csrf-prueba' });
+    httpMock.expectOne('/api/v1/auth/refresh/').flush({ access: 'access-renovado' });
+    const staleProfile = httpMock.expectOne('/api/v1/auth/me/');
+
+    service.clearSession();
+    signIn('access-b', { ...MOCK_USER, id: 6 });
+    staleProfile.flush(MOCK_USER);
+
+    httpMock.expectNone('/api/v1/datasets/');
+    expect(router.navigateByUrl).not.toHaveBeenCalled();
+    expect(service.getAccessToken()).toBe('access-b');
+    expect(service.user()?.id).toBe(6);
+  });
 });

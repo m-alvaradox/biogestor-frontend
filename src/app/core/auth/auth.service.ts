@@ -19,6 +19,12 @@ export type { LoginCredentials } from './auth.models';
 
 const AUTH_URL = '/api/v1/auth';
 
+export class StaleSessionError extends Error {
+  constructor() {
+    super('La sesión cambió durante la renovación.');
+  }
+}
+
 @Injectable({
   providedIn: 'root',
 })
@@ -79,7 +85,7 @@ export class AuthService {
       ),
       map(({ access, user }) => {
         if (!isCurrent()) {
-          throw new Error('La sesión cambió durante la renovación.');
+          throw new StaleSessionError();
         }
 
         this.accessToken.set(access);
@@ -117,6 +123,10 @@ export class AuthService {
 
   allows(requirement: PermissionRequirement): boolean {
     return userAllows(this.user(), requirement);
+  }
+
+  sessionId(): number {
+    return this.sessionGeneration;
   }
 
   getAccessToken(): string | null {

@@ -9,7 +9,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { Router } from '@angular/router';
 import { of, throwError } from 'rxjs';
 
-import { AuthService } from './auth.service';
+import { AuthService, StaleSessionError } from './auth.service';
 import { authInterceptor } from './auth.interceptor';
 
 describe('authInterceptor', () => {
@@ -19,6 +19,7 @@ describe('authInterceptor', () => {
   const authServiceMock = {
     getAccessToken: vi.fn<() => string | null>(),
     refresh: vi.fn(),
+    sessionId: vi.fn<() => number>(),
   };
 
   const routerMock = {
@@ -29,6 +30,8 @@ describe('authInterceptor', () => {
     authServiceMock.getAccessToken.mockReset();
     authServiceMock.getAccessToken.mockReturnValue('access-token-prueba');
     authServiceMock.refresh.mockReset();
+    authServiceMock.sessionId.mockReset();
+    authServiceMock.sessionId.mockReturnValue(1);
     routerMock.navigateByUrl.mockReset();
 
     TestBed.configureTestingModule({
@@ -149,6 +152,39 @@ describe('authInterceptor', () => {
 
     expect(authServiceMock.refresh).toHaveBeenCalledTimes(1);
     expect(responses).toEqual([[{ id: 1 }]]);
+    expect(routerMock.navigateByUrl).not.toHaveBeenCalled();
+  });
+
+  it('no debe renovar un 401 que llega después de cambiar de sesión', () => {
+    const errors: HttpErrorResponse[] = [];
+
+    http
+      .patch('/api/v1/datasets/7/', { name: 'A' })
+      .subscribe({ error: (error: HttpErrorResponse) => errors.push(error) });
+    authServiceMock.sessionId.mockReturnValue(2);
+    httpMock
+      .expectOne('/api/v1/datasets/7/')
+      .flush({ detail: 'Token vencido' }, { status: 401, statusText: 'Unauthorized' });
+
+    httpMock.expectNone('/api/v1/datasets/7/');
+    expect(errors[0]?.status).toBe(401);
+    expect(authServiceMock.refresh).not.toHaveBeenCalled();
+    expect(routerMock.navigateByUrl).not.toHaveBeenCalled();
+  });
+
+  it('no debe redirigir a /login si falla una renovación de una sesión anterior', () => {
+    authServiceMock.refresh.mockReturnValue(throwError(() => new StaleSessionError()));
+    const errors: HttpErrorResponse[] = [];
+
+    http
+      .get('/api/v1/datasets/')
+      .subscribe({ error: (error: HttpErrorResponse) => errors.push(error) });
+    httpMock
+      .expectOne('/api/v1/datasets/')
+      .flush({ detail: 'Token vencido' }, { status: 401, statusText: 'Unauthorized' });
+
+    httpMock.expectNone('/api/v1/datasets/');
+    expect(errors[0]?.status).toBe(401);
     expect(routerMock.navigateByUrl).not.toHaveBeenCalled();
   });
 
