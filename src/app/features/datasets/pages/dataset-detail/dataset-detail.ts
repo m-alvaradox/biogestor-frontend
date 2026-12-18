@@ -3,6 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../../../core/auth/auth.service';
+import { HasPermission } from '../../../../shared/directives/has-permission';
 import { ConfirmDialog } from '../../../../shared/ui/confirm-dialog/confirm-dialog';
 import { ExternalReference } from '../../../../shared/ui/external-reference/external-reference';
 import { versionDeleteError } from '../../../../shared/utils/version-delete-error';
@@ -66,6 +67,7 @@ export function shortChecksum(checksum: string | null): string {
     DatasetStatusBadge,
     DatasetTypeBadge,
     ModelStatusBadge,
+    HasPermission,
   ],
   selector: 'app-dataset-detail',
   styleUrl: './dataset-detail.scss',
@@ -79,8 +81,12 @@ export class DatasetDetailPage implements OnInit {
 
   readonly id = input.required<string>();
   private readonly authService = inject(AuthService);
-  readonly canRegisterDatasetVersions = this.authService.canRegisterDatasetVersions;
-  readonly canDeleteDatasetVersions = this.authService.canDeleteDatasetVersions;
+  readonly canViewVersions = computed(() => this.authService.allows('dataset_versions.view'));
+  readonly canViewLinkedModels = computed(() => this.authService.allows('model_versions.view'));
+  readonly canOpenModels = computed(() => this.authService.allows('models.view'));
+  readonly canDeleteDatasetVersions = computed(() =>
+    this.authService.allows('dataset_versions.delete'),
+  );
 
   private readonly navigationState = this.router.currentNavigation()?.extras.state;
 
@@ -177,8 +183,12 @@ export class DatasetDetailPage implements OnInit {
       next: (dataset) => {
         this.dataset.set(dataset);
         this.loading.set(false);
-        this.loadVersions();
-        this.loadLinkedModels();
+        if (this.canViewVersions()) {
+          this.loadVersions();
+        }
+        if (this.canViewLinkedModels()) {
+          this.loadLinkedModels();
+        }
         this.loadUsers();
       },
       error: (response: HttpErrorResponse) => {

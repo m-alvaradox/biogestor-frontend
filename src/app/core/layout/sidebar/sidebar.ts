@@ -3,12 +3,7 @@ import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { finalize } from 'rxjs';
 
 import { AuthService } from '../../auth/auth.service';
-
-interface NavigationItem {
-  label: string;
-  route: string;
-  icon: string;
-}
+import { NAVIGATION_ITEMS } from '../../navigation/navigation';
 
 @Component({
   imports: [RouterLink, RouterLinkActive],
@@ -50,43 +45,9 @@ export class Sidebar {
     return role || 'Sin perfil';
   });
 
-  readonly navigationItems: NavigationItem[] = [
-    {
-      label: 'Panel Principal',
-      route: '/dashboard',
-      icon: 'layout-dashboard',
-    },
-    {
-      label: 'Datasets',
-      route: '/datasets',
-      icon: 'database',
-    },
-    {
-      label: 'Modelos',
-      route: '/models',
-      icon: 'brain',
-    },
-    {
-      label: 'Experimentos',
-      route: '/experiments',
-      icon: 'activity',
-    },
-    {
-      label: 'Usuarios',
-      route: '/users',
-      icon: 'users',
-    },
-    {
-      label: 'Integraciones',
-      route: '/integrations',
-      icon: 'plug',
-    },
-    {
-      label: 'Configuración',
-      route: '/settings',
-      icon: 'settings',
-    },
-  ];
+  readonly navigationItems = computed(() =>
+    NAVIGATION_ITEMS.filter((item) => this.authService.allows(item.permission)),
+  );
 
   logout(): void {
     if (this.isLoggingOut()) {

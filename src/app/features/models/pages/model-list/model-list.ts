@@ -6,10 +6,10 @@ import { UserService } from '../../../users/services/user';
 import { MlModel, ModelCatalogEntry } from '../../models/ml-model';
 import { subtypeLabel, typeLabel } from '../../models/ml-model-labels';
 import { MlModelService, loadErrorMessage } from '../../services/ml-model';
-import { AuthService } from '../../../../core/auth/auth.service';
+import { HasPermission } from '../../../../shared/directives/has-permission';
 
 @Component({
-  imports: [DatePipe, RouterLink],
+  imports: [DatePipe, RouterLink, HasPermission],
   selector: 'app-model-list',
   styleUrl: './model-list.scss',
   templateUrl: './model-list.html',
@@ -17,7 +17,6 @@ import { AuthService } from '../../../../core/auth/auth.service';
 export class ModelList implements OnInit {
   private readonly modelService = inject(MlModelService);
   private readonly userService = inject(UserService);
-  private readonly authService = inject(AuthService);
   readonly models = signal<MlModel[]>([]);
   readonly nextCursor = signal<string | null>(null);
   readonly ownerNames = signal(new Map<number, string>());
@@ -29,8 +28,6 @@ export class ModelList implements OnInit {
 
   readonly typeLabel = typeLabel;
   readonly subtypeLabel = subtypeLabel;
-
-  readonly canManageModels = this.authService.canManageModels;
 
   ngOnInit(): void {
     this.load();

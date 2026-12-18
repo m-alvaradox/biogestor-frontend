@@ -15,12 +15,21 @@ import {
 } from '../../models/ml-model-labels';
 import { MlModelService, loadErrorMessage } from '../../services/ml-model';
 import { AuthService } from '../../../../core/auth/auth.service';
+import { MODEL_VERSION_FORM } from '../../../../core/auth/permissions';
 import { ExternalReference } from '../../../../shared/ui/external-reference/external-reference';
 import { ConfirmDialog } from '../../../../shared/ui/confirm-dialog/confirm-dialog';
+import { HasPermission } from '../../../../shared/directives/has-permission';
 import { versionDeleteError } from '../../../../shared/utils/version-delete-error';
 
 @Component({
-  imports: [DatePipe, RouterLink, ModelStatusBadge, ExternalReference, ConfirmDialog],
+  imports: [
+    DatePipe,
+    RouterLink,
+    ModelStatusBadge,
+    ExternalReference,
+    ConfirmDialog,
+    HasPermission,
+  ],
   selector: 'app-model-detail',
   styleUrl: './model-detail.scss',
   templateUrl: './model-detail.html',
@@ -64,7 +73,10 @@ export class ModelDetail implements OnInit {
   readonly datasetVersionLabel = datasetVersionLabel;
   readonly usageLabels = DATASET_USAGE_LABELS;
 
-  readonly canManageModels = this.authService.canManageModels;
+  readonly canViewVersions = computed(() => this.authService.allows('model_versions.view'));
+  readonly canOpenDatasets = computed(() => this.authService.allows('datasets.view'));
+  readonly canDeleteVersions = computed(() => this.authService.allows('model_versions.delete'));
+  readonly modelVersionForm = MODEL_VERSION_FORM;
 
   ngOnInit(): void {
     this.load();
@@ -81,7 +93,7 @@ export class ModelDetail implements OnInit {
 
   confirmDeleteModel(): void {
     const model = this.model();
-    if (!model || !this.canManageModels() || this.deletingModel()) {
+    if (!model || !this.authService.allows('models.delete') || this.deletingModel()) {
       return;
     }
 
@@ -125,7 +137,9 @@ export class ModelDetail implements OnInit {
               ),
           });
         }
-        this.loadVersions();
+        if (this.canViewVersions()) {
+          this.loadVersions();
+        }
       },
       error: (response: HttpErrorResponse) => {
         if (response.status === 404 || response.status === 400) {
@@ -195,7 +209,7 @@ export class ModelDetail implements OnInit {
       !version ||
       version.dataset_usages.length ||
       this.deletingVersion() ||
-      !this.canManageModels()
+      !this.canDeleteVersions()
     ) {
       return;
     }

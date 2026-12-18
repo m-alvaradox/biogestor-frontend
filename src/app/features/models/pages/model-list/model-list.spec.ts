@@ -7,6 +7,7 @@ import { signal } from '@angular/core';
 import { MlModel, MlModelPage } from '../../models/ml-model';
 import { ModelList } from './model-list';
 import { AuthService } from '../../../../core/auth/auth.service';
+import { PermissionRequirement, userAllows } from '../../../../core/auth/permissions';
 
 const MODELS_URL = '/api/v1/models/';
 const USERS_URL = '/api/v1/users/';
@@ -34,10 +35,10 @@ describe('ModelList', () => {
     created_at: '2026-11-18T10:00:00.000Z',
   };
 
-  const canManageModels = signal(false);
+  const granted = signal<string[]>([]);
 
   beforeEach(async () => {
-    canManageModels.set(false);
+    granted.set([]);
 
     await TestBed.configureTestingModule({
       imports: [ModelList],
@@ -45,7 +46,13 @@ describe('ModelList', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         provideRouter([]),
-        { provide: AuthService, useValue: { canManageModels } },
+        {
+          provide: AuthService,
+          useValue: {
+            allows: (requirement: PermissionRequirement) =>
+              userAllows({ is_superuser: false, permissions: granted() }, requirement),
+          },
+        },
       ],
     }).compileComponents();
 
@@ -146,7 +153,7 @@ describe('ModelList', () => {
   });
 
   it('should show the registration action for administrators', () => {
-    canManageModels.set(true);
+    granted.set(['models.create']);
     respondUsers();
     respond({ items: [], next_cursor: null });
 
@@ -154,7 +161,7 @@ describe('ModelList', () => {
   });
 
   it('should hide the registration action without permission', () => {
-    canManageModels.set(false);
+    granted.set([]);
     respondUsers();
     respond({ items: [], next_cursor: null });
 

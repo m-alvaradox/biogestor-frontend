@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, inject, input, output, signal } from '@angular/core';
+import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { readFormProblem } from '../../../../shared/utils/form-problem';
 import { ModelCatalogCategory, ModelCatalogEntry } from '../../models/ml-model';
@@ -32,7 +32,8 @@ export class QuickCatalogEntry {
   readonly created = output<ModelCatalogEntry>();
 
   private readonly service = inject(MlModelService);
-  readonly canCreate = inject(AuthService).canCreateCatalogEntries;
+  private readonly authService = inject(AuthService);
+  readonly canCreate = computed(() => this.authService.allows('catalogs.create_inline'));
   readonly opened = signal(false);
   readonly name = signal('');
   readonly saving = signal(false);

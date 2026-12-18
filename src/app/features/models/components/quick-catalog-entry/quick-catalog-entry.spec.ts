@@ -3,19 +3,26 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { AuthService } from '../../../../core/auth/auth.service';
+import { PermissionRequirement, userAllows } from '../../../../core/auth/permissions';
 import { QuickCatalogEntry } from './quick-catalog-entry';
 
 describe('QuickCatalogEntry', () => {
-  const canCreateCatalogEntries = signal(false);
+  const granted = signal<string[]>([]);
 
   beforeEach(() => {
-    canCreateCatalogEntries.set(false);
+    granted.set([]);
     TestBed.configureTestingModule({
       imports: [QuickCatalogEntry],
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
-        { provide: AuthService, useValue: { canCreateCatalogEntries } },
+        {
+          provide: AuthService,
+          useValue: {
+            allows: (requirement: PermissionRequirement) =>
+              userAllows({ is_superuser: false, permissions: granted() }, requirement),
+          },
+        },
       ],
     });
   });
@@ -36,7 +43,7 @@ describe('QuickCatalogEntry', () => {
     component.save();
     http.expectNone('/api/v1/catalogs/model_subtype/');
 
-    canCreateCatalogEntries.set(true);
+    granted.set(['catalogs.create_inline']);
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('button').textContent).toContain('Crear subtipo');
     component.save();

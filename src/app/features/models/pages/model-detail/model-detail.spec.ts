@@ -7,6 +7,7 @@ import { signal } from '@angular/core';
 import { MlModel, ModelVersionPage } from '../../models/ml-model';
 import { ModelDetail } from './model-detail';
 import { AuthService } from '../../../../core/auth/auth.service';
+import { PermissionRequirement, userAllows } from '../../../../core/auth/permissions';
 
 const MODEL_ID = '6f1c2a4e-8b1d-4c3a-9e2f-1a2b3c4d5e6f';
 const MODEL_URL = `/api/v1/models/${MODEL_ID}/`;
@@ -63,10 +64,19 @@ describe('ModelDetail', () => {
     next_cursor: cursor,
   });
 
-  const canManageModels = signal(false);
+  const VIEWER = ['models.view', 'model_versions.view', 'datasets.view'];
+  const MODEL_MANAGEMENT = [
+    ...VIEWER,
+    'dataset_versions.view',
+    'models.update',
+    'models.delete',
+    'model_versions.create',
+    'model_versions.delete',
+  ];
+  const granted = signal<string[]>([]);
 
   beforeEach(async () => {
-    canManageModels.set(false);
+    granted.set(VIEWER);
 
     await TestBed.configureTestingModule({
       imports: [ModelDetail],
@@ -74,7 +84,13 @@ describe('ModelDetail', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         provideRouter([]),
-        { provide: AuthService, useValue: { canManageModels } },
+        {
+          provide: AuthService,
+          useValue: {
+            allows: (requirement: PermissionRequirement) =>
+              userAllows({ is_superuser: false, permissions: granted() }, requirement),
+          },
+        },
       ],
     }).compileComponents();
 
@@ -112,7 +128,7 @@ describe('ModelDetail', () => {
   }
 
   it('protects linked versions and shows a conflict if a link appears before deletion', () => {
-    canManageModels.set(true);
+    granted.set(MODEL_MANAGEMENT);
     const page = versionPage(null, [1, 2]);
     page.items[0].dataset_usages = [];
     respondModel();
@@ -205,7 +221,7 @@ describe('ModelDetail', () => {
   });
 
   it('should show management links with permission', () => {
-    canManageModels.set(true);
+    granted.set(MODEL_MANAGEMENT);
     fixture.detectChanges();
     respondModel();
     respondVersions(versionPage(null, []));
@@ -214,8 +230,39 @@ describe('ModelDetail', () => {
     expect(link('+ Nueva versión')?.getAttribute('href')).toBe(`/models/${MODEL_ID}/versions/new`);
   });
 
+  it('should show only the actions granted to the profile', () => {
+    granted.set([...VIEWER, 'dataset_versions.view', 'model_versions.create']);
+    fixture.detectChanges();
+    respondModel();
+    respondVersions(versionPage(null, []));
+
+    expect(link('+ Nueva versión')).toBeDefined();
+    expect(link('Editar modelo')).toBeUndefined();
+    expect(button('Eliminar modelo')).toBeUndefined();
+    expect(fixture.nativeElement.textContent).not.toContain('Acciones');
+  });
+
+  it('should not request the history without permission to view versions', () => {
+    granted.set(['models.view', 'datasets.view']);
+    respondModel();
+
+    http.expectNone((req) => req.url === VERSIONS_URL);
+    expect(text()).toContain('Tu perfil no permite consultar el historial de versiones.');
+    expect(button('Reintentar')).toBeUndefined();
+    expect(fixture.nativeElement.querySelector('.status-filter')).toBeNull();
+  });
+
+  it('should show the datasets as text without permission to open them', () => {
+    granted.set(['models.view', 'model_versions.view']);
+    respondModel();
+    respondVersions(versionPage(null, [1]));
+
+    expect(text()).toContain('Grabaciones');
+    expect(fixture.nativeElement.querySelector('.dataset-usages a')).toBeNull();
+  });
+
   it('should confirm deletion and return to the model catalog after success', () => {
-    canManageModels.set(true);
+    granted.set(MODEL_MANAGEMENT);
     respondModel();
     respondVersions(versionPage(null, []));
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
@@ -229,7 +276,7 @@ describe('ModelDetail', () => {
   });
 
   it('should explain why a model with versions cannot be deleted', () => {
-    canManageModels.set(true);
+    granted.set(MODEL_MANAGEMENT);
     respondModel();
     respondVersions(versionPage(null, [1]));
     button('Eliminar modelo')!.click();

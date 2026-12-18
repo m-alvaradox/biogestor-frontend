@@ -2,6 +2,7 @@ import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
+import { HasPermission } from '../../../../shared/directives/has-permission';
 import { ConfirmDialog } from '../../../../shared/ui/confirm-dialog/confirm-dialog';
 import { ModelCatalogEntry } from '../../../models/models/ml-model';
 import { MlModelService } from '../../../models/services/ml-model';
@@ -11,7 +12,14 @@ import { Dataset } from '../../models/dataset';
 import { DatasetService, deleteErrorMessage } from '../../services/dataset';
 
 @Component({
-  imports: [DatePipe, RouterLink, ConfirmDialog, DatasetStatusBadge, DatasetTypeBadge],
+  imports: [
+    DatePipe,
+    RouterLink,
+    ConfirmDialog,
+    DatasetStatusBadge,
+    DatasetTypeBadge,
+    HasPermission,
+  ],
   selector: 'app-dataset-list',
   styleUrl: './dataset-list.scss',
   templateUrl: './dataset-list.html',

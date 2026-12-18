@@ -26,12 +26,21 @@
       </div>
 
       <div class="header-actions">
-        @if (canManageModels()) {
-          <a [routerLink]="['/models', model.id, 'edit']" class="btn-secondary"> Editar modelo </a>
-          <button type="button" class="btn-danger" (click)="askDeleteModel()">
-            Eliminar modelo
-          </button>
-        }
+        <a
+          *appHasPermission="'models.update'"
+          [routerLink]="['/models', model.id, 'edit']"
+          class="btn-secondary"
+        >
+          Editar modelo
+        </a>
+        <button
+          *appHasPermission="'models.delete'"
+          type="button"
+          class="btn-danger"
+          (click)="askDeleteModel()"
+        >
+          Eliminar modelo
+        </button>
       </div>
     </header>
 
@@ -64,12 +73,15 @@
     <section class="card versions-card" aria-labelledby="versions-title">
       <div class="versions-header">
         <h2 id="versions-title">Historial de versiones</h2>
-        @if (canManageModels()) {
-          <a [routerLink]="['/models', model.id, 'versions', 'new']" class="btn-primary">
-            + Nueva versión
-          </a>
-        }
+        <a
+          *appHasPermission="modelVersionForm"
+          [routerLink]="['/models', model.id, 'versions', 'new']"
+          class="btn-primary"
+        >
+          + Nueva versión
+        </a>
         <select
+          *appHasPermission="'model_versions.view'"
           class="status-filter"
           aria-label="Filtrar versiones por estado"
           [value]="statusFilter()"
@@ -114,7 +126,7 @@
                 <th scope="col">Métricas históricas</th>
                 <th scope="col">Datasets</th>
                 <th scope="col">Artefacto</th>
-                @if (canManageModels()) {
+                @if (canDeleteVersions()) {
                   <th scope="col">Acciones</th>
                 }
               </tr>
@@ -140,7 +152,11 @@
                         @for (usage of version.dataset_usages; track usage.dataset_version_id) {
                           <li>
                             @if (usage.dataset; as dataset) {
-                              <a [routerLink]="['/datasets', dataset.id]">{{ dataset.name }}</a>
+                              @if (canOpenDatasets()) {
+                                <a [routerLink]="['/datasets', dataset.id]">{{ dataset.name }}</a>
+                              } @else {
+                                <span>{{ dataset.name }}</span>
+                              }
                             }
                             <span class="version-chip">{{ datasetVersionLabel(usage) }}</span>
                             <span>{{ usageLabels[usage.usage_type] }}</span>
@@ -154,7 +170,7 @@
                   <td>
                     <app-external-reference [reference]="version.artifact_uri" />
                   </td>
-                  @if (canManageModels()) {
+                  @if (canDeleteVersions()) {
                     <td>
                       @if (version.dataset_usages.length === 0) {
                         <button
@@ -178,7 +194,11 @@
         </div>
       }
 
-      @if (versionsLoading()) {
+      @if (!canViewVersions()) {
+        <p class="muted versions-state">
+          Tu perfil no permite consultar el historial de versiones.
+        </p>
+      } @else if (versionsLoading()) {
         <p class="muted versions-state">Cargando versiones...</p>
       } @else if (versionsUnavailable()) {
         <p class="muted versions-state">El historial de versiones todavía no está disponible.</p>
