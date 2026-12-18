@@ -61,8 +61,19 @@ export class AuthService {
       switchMap(() =>
         this.http.post<{ access: string }>(`${AUTH_URL}/refresh/`, null, { withCredentials: true }),
       ),
-      map((response) => response.access),
-      tap((access) => this.accessToken.set(access)),
+      switchMap(({ access }) =>
+        this.http
+          .get<AuthUser>(`${AUTH_URL}/me/`, {
+            headers: { Authorization: `Bearer ${access}` },
+          })
+          .pipe(
+            tap((user) => {
+              this.accessToken.set(access);
+              this.currentUser.set(user);
+            }),
+            map(() => access),
+          ),
+      ),
       catchError((error: unknown) => {
         this.clearSession();
         return throwError(() => error);
@@ -82,8 +93,6 @@ export class AuthService {
     }
 
     return this.refresh().pipe(
-      switchMap(() => this.http.get<AuthUser>(`${AUTH_URL}/me/`)),
-      tap((user) => this.currentUser.set(user)),
       map(() => true),
       catchError(() => {
         this.clearSession();

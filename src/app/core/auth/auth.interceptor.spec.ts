@@ -74,6 +74,23 @@ describe('authInterceptor', () => {
     request.flush({});
   });
 
+  it('debe respetar el token que ya trae la petición sin renovar ante un 401', () => {
+    const errors: HttpErrorResponse[] = [];
+
+    http
+      .get('/api/v1/auth/me/', { headers: { Authorization: 'Bearer access-renovado' } })
+      .subscribe({ error: (error: HttpErrorResponse) => errors.push(error) });
+
+    const request = httpMock.expectOne('/api/v1/auth/me/');
+
+    expect(request.request.headers.get('Authorization')).toBe('Bearer access-renovado');
+
+    request.flush({ detail: 'Token inválido' }, { status: 401, statusText: 'Unauthorized' });
+
+    expect(errors[0]?.status).toBe(401);
+    expect(authServiceMock.refresh).not.toHaveBeenCalled();
+  });
+
   it('no debe adjuntar el token cuando no hay sesión', () => {
     authServiceMock.getAccessToken.mockReturnValue(null);
 

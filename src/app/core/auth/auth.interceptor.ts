@@ -29,7 +29,12 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
   const isApiRequest = request.url.startsWith('/api/v1/');
   const isPublicAuthRequest = PUBLIC_AUTH_URLS.includes(request.url);
 
-  if (!accessToken || !isApiRequest || isPublicAuthRequest) {
+  if (
+    !accessToken ||
+    !isApiRequest ||
+    isPublicAuthRequest ||
+    request.headers.has('Authorization')
+  ) {
     return next(request);
   }
 

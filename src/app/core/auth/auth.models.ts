@@ -6,7 +6,7 @@ export interface LoginCredentials {
 export interface AuthUser {
   id: number;
   name: string;
-  email: string;
+  email: string | null;
   role: string;
   dept: string;
   is_superuser: boolean;

@@ -268,7 +268,12 @@ describe('AuthService', () => {
     service.refresh().subscribe((token) => tokens.push(token));
 
     expectRefresh();
+    const profileRequest = httpMock.expectOne('/api/v1/auth/me/');
+    expect(profileRequest.request.headers.get('Authorization')).toBe('Bearer access-renovado');
+    profileRequest.flush({ ...MOCK_USER, permissions: ['datasets.view'] });
 
+    expect(service.allows('models.create')).toBe(false);
+    expect(service.allows('datasets.view')).toBe(true);
     expect(tokens).toEqual(['access-renovado']);
     expect(service.getAccessToken()).toBe('access-renovado');
   });
@@ -280,6 +285,7 @@ describe('AuthService', () => {
     service.refresh().subscribe((token) => tokens.push(token));
 
     expectRefresh();
+    httpMock.expectOne('/api/v1/auth/me/').flush(MOCK_USER);
 
     expect(tokens).toEqual(['access-renovado', 'access-renovado']);
   });
