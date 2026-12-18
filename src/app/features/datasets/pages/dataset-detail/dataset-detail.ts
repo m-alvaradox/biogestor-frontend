@@ -84,6 +84,7 @@ export class DatasetDetailPage implements OnInit {
   readonly canViewVersions = computed(() => this.authService.allows('dataset_versions.view'));
   readonly canViewLinkedModels = computed(() => this.authService.allows('model_versions.view'));
   readonly canOpenModels = computed(() => this.authService.allows('models.view'));
+  readonly canDeleteDataset = computed(() => this.authService.allows('datasets.delete'));
   readonly canDeleteDatasetVersions = computed(() =>
     this.authService.allows('dataset_versions.delete'),
   );
@@ -149,7 +150,7 @@ export class DatasetDetailPage implements OnInit {
   confirmDelete(): void {
     const dataset = this.dataset();
 
-    if (!dataset) {
+    if (!dataset || !this.canDeleteDataset()) {
       return;
     }
 

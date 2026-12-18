@@ -198,6 +198,31 @@ describe('App', () => {
     });
   });
 
+  it('should leave the active route when the renewed session loses its permission', async () => {
+    const harness = await RouterTestingHarness.create('/users');
+    const router = TestBed.inject(Router);
+
+    expect(router.url).toBe('/users');
+
+    signInWith(['datasets.view']);
+    harness.fixture.detectChanges();
+    await harness.fixture.whenStable();
+
+    expect(router.url).toBe('/datasets');
+  });
+
+  it('should keep the active route when the renewed session still allows it', async () => {
+    signInWith(['datasets.view', 'models.view']);
+    const harness = await RouterTestingHarness.create('/datasets');
+    const router = TestBed.inject(Router);
+
+    signInWith(['datasets.view']);
+    harness.fixture.detectChanges();
+    await harness.fixture.whenStable();
+
+    expect(router.url).toBe('/datasets');
+  });
+
   it('should redirect protected routes to the login without a session', async () => {
     authServiceMock.restoreSession.mockReturnValue(of(false));
 
