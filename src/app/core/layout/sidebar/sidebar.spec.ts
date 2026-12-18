@@ -6,6 +6,7 @@ import { of, Subject, throwError } from 'rxjs';
 import { Sidebar } from './sidebar';
 import { AuthService } from '../../auth/auth.service';
 import { AuthUser } from '../../auth/auth.models';
+import { PermissionRequirement, userAllows } from '../../auth/permissions';
 
 describe('Sidebar', () => {
   let component: Sidebar;
@@ -18,12 +19,15 @@ describe('Sidebar', () => {
     email: 'ana.lima@example.com',
     role: 'administrator',
     dept: 'Investigación',
+    is_superuser: true,
+    permissions: [],
   };
 
   const user = signal<AuthUser | null>(mockUser);
 
   const authServiceMock = {
     user: user.asReadonly(),
+    allows: (requirement: PermissionRequirement) => userAllows(user(), requirement),
     logout: vi.fn(),
   };
 
@@ -76,6 +80,30 @@ describe('Sidebar', () => {
       'Integraciones',
       'Configuración',
     ]);
+  });
+
+  it('should show only the modules allowed by the effective permissions', () => {
+    user.set({
+      ...mockUser,
+      is_superuser: false,
+      permissions: ['datasets.view', 'models.view', 'integrations.view'],
+    });
+    fixture.detectChanges();
+
+    const links: HTMLAnchorElement[] = Array.from(fixture.nativeElement.querySelectorAll('nav a'));
+
+    expect(links.map((link) => link.textContent?.trim())).toEqual([
+      'Datasets',
+      'Modelos',
+      'Integraciones',
+    ]);
+  });
+
+  it('should hide every module without a session', () => {
+    user.set(null);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelectorAll('nav a').length).toBe(0);
   });
 
   it('should link Dashboard and Datasets to their routes', () => {

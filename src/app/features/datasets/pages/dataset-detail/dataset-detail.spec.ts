@@ -5,13 +5,14 @@ import { Navigation, Router, provideRouter } from '@angular/router';
 import { signal } from '@angular/core';
 
 import { AuthService } from '../../../../core/auth/auth.service';
+import { PermissionRequirement, userAllows } from '../../../../core/auth/permissions';
 import { DatasetDetail, DatasetVersionPage, LinkedModelVersionPage } from '../../models/dataset';
 import { DatasetDetailPage } from './dataset-detail';
 
 describe('DatasetDetailPage', () => {
   let fixture: ComponentFixture<DatasetDetailPage>;
   let http: HttpTestingController;
-  const canDeleteDatasetVersions = signal(false);
+  const granted = signal<string[]>([]);
 
   const audioDataset: DatasetDetail = {
     id: 5,
@@ -61,7 +62,14 @@ describe('DatasetDetailPage', () => {
   };
 
   beforeEach(async () => {
-    canDeleteDatasetVersions.set(false);
+    granted.set([
+      'datasets.view',
+      'datasets.update',
+      'datasets.delete',
+      'dataset_versions.view',
+      'model_versions.view',
+      'models.view',
+    ]);
     await TestBed.configureTestingModule({
       imports: [DatasetDetailPage],
       providers: [
@@ -70,7 +78,10 @@ describe('DatasetDetailPage', () => {
         provideRouter([]),
         {
           provide: AuthService,
-          useValue: { canRegisterDatasetVersions: signal(false), canDeleteDatasetVersions },
+          useValue: {
+            allows: (requirement: PermissionRequirement) =>
+              userAllows({ is_superuser: false, permissions: granted() }, requirement),
+          },
         },
       ],
     }).compileComponents();
@@ -248,6 +259,43 @@ describe('DatasetDetailPage', () => {
     expect(link.textContent?.trim()).toBe('Editar');
     expect(link.getAttribute('href')).toBe('/datasets/5/edit');
     expect(fixture.nativeElement.querySelector('.success-message')).toBeNull();
+  });
+
+  it('should hide dataset and version actions from a read-only profile', () => {
+    granted.set(['datasets.view']);
+    open('5');
+    http.expectOne('/api/v1/datasets/5/').flush(audioDataset);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.header-actions a')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.header-actions .btn-danger')).toBeNull();
+    expect(fixture.nativeElement.textContent).not.toContain('Nueva versión');
+  });
+
+  it('should not request the histories that the profile cannot view', () => {
+    granted.set(['datasets.view']);
+    open('5');
+    http.expectOne('/api/v1/datasets/5/').flush(audioDataset);
+    fixture.detectChanges();
+
+    http.expectNone('/api/v1/datasets/5/versions/');
+    http.expectNone('/api/v1/datasets/5/models/');
+    expect(text()).toContain('Tu perfil no permite consultar el historial de versiones.');
+    expect(text()).toContain('Tu perfil no permite consultar los modelos vinculados.');
+    expect(text()).not.toContain('Reintentar');
+  });
+
+  it('should show the new version link with permission', () => {
+    granted.set(['datasets.view', 'dataset_versions.create']);
+    open('5');
+    http.expectOne('/api/v1/datasets/5/').flush(audioDataset);
+    fixture.detectChanges();
+
+    const link = Array.from(
+      fixture.nativeElement.querySelectorAll('a') as NodeListOf<HTMLAnchorElement>,
+    ).find((anchor) => anchor.textContent?.trim() === 'Nueva versión');
+
+    expect(link?.getAttribute('href')).toBe('/datasets/5/versions/new');
   });
 
   it('should confirm the update when coming back from the edit form', () => {
@@ -512,7 +560,7 @@ describe('DatasetDetailPage', () => {
       fixture.detectChanges();
       expect(card('Historial de versiones').querySelector('.btn-danger')).toBeNull();
 
-      canDeleteDatasetVersions.set(true);
+      granted.update((codes) => [...codes, 'dataset_versions.delete']);
       fixture.detectChanges();
       expect(rows('Historial de versiones')[1].at(-1)).toBe('Con vínculos');
       button('Historial de versiones', 'Eliminar').click();
@@ -773,6 +821,18 @@ describe('DatasetDetailPage', () => {
 
       const link = card('Modelos vinculados').querySelector('a.model-link');
       expect(link?.getAttribute('href')).toBe('/models/model-1');
+    });
+
+    it('should show each linked model as text without permission to open models', () => {
+      granted.update((codes) => codes.filter((code) => code !== 'models.view'));
+      load();
+      versionsRequest().flush(empty);
+      linkedRequest().flush(linkedPage);
+      usersRequest().flush([]);
+      fixture.detectChanges();
+
+      expect(card('Modelos vinculados').querySelector('a.model-link')).toBeNull();
+      expect(rows('Modelos vinculados')[0][0]).toBe(linkedPage.items[0].model.name);
     });
 
     it('should use the version number when a linked version has no label', () => {

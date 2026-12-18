@@ -2,6 +2,10 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
+import { signal } from '@angular/core';
+
+import { AuthService } from '../../../../core/auth/auth.service';
+import { PermissionRequirement, userAllows } from '../../../../core/auth/permissions';
 
 import { DatasetPage } from '../../models/dataset';
 import { DatasetList } from './dataset-list';
@@ -45,10 +49,25 @@ describe('DatasetList', () => {
     ],
   };
 
+  const granted = signal<string[]>(['datasets.create', 'datasets.update', 'datasets.delete']);
+
   beforeEach(async () => {
+    granted.set(['datasets.create', 'datasets.update', 'datasets.delete']);
+
     await TestBed.configureTestingModule({
       imports: [DatasetList],
-      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        {
+          provide: AuthService,
+          useValue: {
+            allows: (requirement: PermissionRequirement) =>
+              userAllows({ is_superuser: false, permissions: granted() }, requirement),
+          },
+        },
+      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(DatasetList);
@@ -154,6 +173,16 @@ describe('DatasetList', () => {
       ['Ver', 'Editar', 'Eliminar'],
       ['Ver', 'Editar', 'Eliminar'],
     ]);
+  });
+
+  it('should hide create, edit and delete actions from a read-only profile', () => {
+    granted.set(['datasets.view']);
+    respond(filledPage);
+
+    expect(fixture.nativeElement.querySelector('.new-dataset')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.action-edit')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.action-delete')).toBeNull();
+    expect(fixture.nativeElement.querySelectorAll('.action-view').length).toBe(3);
   });
 
   it('should link each dataset to its detail page', () => {

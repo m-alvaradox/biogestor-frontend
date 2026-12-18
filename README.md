@@ -58,7 +58,7 @@ El archivo `proxy.conf.json` redirige las solicitudes `/api/**` al backend en `h
 | `/integrations`                       | Prueba de integración del Sprint 0 (`/integration` redirige aquí) |
 | `/experiments`, `/users`, `/settings` | Módulos provisionales                                             |
 
-La ruta `/` redirige a `/dashboard`. Las rutas desconocidas también redirigen al dashboard.
+La ruta `/` y las rutas desconocidas abren el primer módulo permitido para el perfil (normalmente `/dashboard`). Cada ruta exige un permiso; ver [Permisos en la interfaz](#permisos-en-la-interfaz).
 
 ## Conexión con el backend
 
@@ -136,7 +136,7 @@ Angular solicita primero protección CSRF y después realiza `POST /api/v1/auth/
 ### Renovación y protección de rutas
 
 - Las rutas de la aplicación usan `authGuard`. Si no hay sesión en memoria, por ejemplo tras recargar la página, el guard intenta restaurarla con `POST /api/v1/auth/refresh/` y `GET /api/v1/auth/me/`. Si no lo consigue, redirige a `/login`.
-- Las rutas desconocidas redirigen a `/dashboard` y, sin sesión, terminan en `/login`.
+- Las rutas desconocidas abren el primer módulo permitido y, sin sesión, terminan en `/login`.
 - Cuando una solicitud protegida responde 401, el interceptor renueva el access token una sola vez y repite la solicitud original. Si la renovación falla, elimina el estado de autenticación y redirige a `/login`.
 - Las solicitudes simultáneas que reciben 401 comparten una misma renovación.
 
@@ -177,7 +177,7 @@ La página `/datasets/:id` obtiene `GET /api/v1/datasets/:id/`, el historial con
 - Permite editar y eliminar el dataset.
 - Incluye estados de carga, no encontrado, error con reintento y detalle.
 - Los valores `null` o vacíos se muestran como “—”; un valor numérico `0` se conserva.
-- El historial muestra la etiqueta exacta de la versión, fecha de registro, responsable, referencia y checksum cuando existe. Los administradores pueden eliminar versiones sin vínculos con confirmación. Si aparece un vínculo antes de confirmar, la API devuelve `409` y el historial conserva la fila.
+- El historial muestra la etiqueta exacta de la versión, fecha de registro, responsable, referencia y checksum cuando existe. Los perfiles con `dataset_versions.delete` pueden eliminar versiones sin vínculos con confirmación. Si aparece un vínculo antes de confirmar, la API devuelve `409` y el historial conserva la fila.
 - Los modelos vinculados muestran el modelo, la versión, su estado, el uso del dataset (por ejemplo “Entrenamiento (v1) · Prueba (v2)”) y la fecha. El nombre del modelo enlaza a `/models/:id`.
 - Ambas secciones paginan por cursor con “Cargar más”, indican cuando el dataset no tiene versiones o no lo usa ningún modelo e incluyen error con reintento sin ocultar el resto del detalle.
 - Si la API de modelos vinculados no está disponible (404), la sección lo indica sin mostrar un error.
@@ -199,8 +199,8 @@ La página `/models` obtiene `GET /api/v1/models/` con `MlModelService.list()`.
 - El nombre del responsable se obtiene de `/api/v1/users/` a partir de `owner_id`; si no está disponible se muestra “—”.
 - Pagina por cursor: muestra 20 modelos y el botón “Cargar más” usa `next_cursor`.
 - Incluye estados de carga, error con reintento y catálogo vacío.
-- La API de modelos requiere un perfil administrador; ante un 403 se muestra el mensaje devuelto por la API.
-- El botón “Registrar modelo” se muestra únicamente al administrador.
+- Ante un 403 de la API se muestra el mensaje devuelto por el backend.
+- El botón “Registrar modelo” se muestra únicamente con `models.create`.
 
 ## Detalle de modelo
 
@@ -210,7 +210,7 @@ La página `/models/:id` obtiene `GET /api/v1/models/:id/` y el historial con `G
 - El historial muestra versión, algoritmo, estado, fecha, métricas y uso de datasets por tipo.
 - Envía el filtro `status_id` y lo conserva al cargar más versiones.
 - Permite eliminar con confirmación las versiones sin vínculos. Las versiones vinculadas permanecen disponibles en el historial.
-- El administrador puede acceder a “Editar modelo”, “Eliminar modelo” y “Nueva versión”.
+- “Editar modelo”, “Eliminar modelo” y “Nueva versión” requieren `models.update`, `models.delete` y `model_versions.create`.
 - “Eliminar modelo” pide confirmación y vuelve al catálogo al completar el borrado. Si el modelo tiene versiones registradas, la API devuelve `409`, la pantalla explica el bloqueo y se conservan el modelo y sus versiones.
 - Incluye estados de carga, no encontrado y error con reintento, tanto para el modelo como para el historial.
 
@@ -255,11 +255,50 @@ Para probar el flujo, usa un backend que incluya los cambios de `simplificar-dat
 
 Después de registrar una versión, se navega al detalle del modelo para consultar el historial actualizado.
 
-## Permisos de gestión de modelos
+## Permisos en la interfaz
 
-Las acciones de registro, edición, eliminación de modelos y creación de versiones se muestran únicamente cuando `AuthService.canManageModels()` identifica el rol `administrator`.
+Angular aplica los permisos efectivos que devuelven `POST /api/v1/auth/login/` y `GET /api/v1/auth/me/` en `permissions` (códigos `recurso.operación`) e `is_superuser`. El superusuario tiene todos los permisos. La autorización efectiva sigue en el backend (DRF): estas restricciones solo adaptan la interfaz.
 
-Las tres rutas de escritura utilizan `modelManagementGuard`, que redirige a `/login` si no hay sesión o a `/models` si el perfil no tiene permiso. La autorización efectiva se verifica en el backend; las restricciones del frontend complementan ese control.
+- `AuthService.allows()` evalúa un código, una lista de códigos (se exigen todos, como en DRF) o el requisito de superusuario.
+- `permissionGuard` protege cada ruta según `data.permission` y niega el acceso si la ruta no lo declara. Sin sesión redirige a `/login`; sin permiso, al primer módulo permitido del menú o a `/sin-acceso` si el perfil no tiene ninguno. Se ejecuta después de `authGuard`, por lo que conserva la restauración y la renovación de la sesión.
+- La directiva `*appHasPermission` muestra una acción solo si el perfil tiene el permiso.
+- El menú lateral muestra únicamente los módulos permitidos.
+- Los formularios exigen además el permiso de consulta del módulo, porque cargan el registro y vuelven al catálogo o al detalle.
+- Los detalles solo consultan los historiales permitidos y muestran como texto los enlaces a módulos que el perfil no puede abrir.
+
+| Ruta                         | Permisos requeridos                                                               |
+| ---------------------------- | --------------------------------------------------------------------------------- |
+| `/dashboard`                 | `dashboard.view`                                                                  |
+| `/datasets`, `/datasets/:id` | `datasets.view`                                                                   |
+| `/datasets/new`              | `datasets.view` y `datasets.create`                                               |
+| `/datasets/:id/edit`         | `datasets.view` y `datasets.update`                                               |
+| `/datasets/:id/versions/new` | `datasets.view` y `dataset_versions.create`                                       |
+| `/models`, `/models/:id`     | `models.view`                                                                     |
+| `/models/new`                | `models.view` y `models.create`                                                   |
+| `/models/:id/edit`           | `models.view` y `models.update`                                                   |
+| `/models/:id/versions/new`   | `models.view`, `model_versions.create`, `datasets.view` y `dataset_versions.view` |
+| `/experiments`               | `experiments.view`                                                                |
+| `/integrations`              | `integrations.view`                                                               |
+| `/users`, `/settings`        | Superusuario                                                                      |
+
+| Contenido o acción                      | Permiso requerido                                  |
+| --------------------------------------- | -------------------------------------------------- |
+| Nuevo dataset                           | `datasets.create`                                  |
+| Editar dataset                          | `datasets.update`                                  |
+| Eliminar dataset                        | `datasets.delete`                                  |
+| Historial de versiones del dataset      | `dataset_versions.view`                            |
+| Nueva versión de dataset                | `dataset_versions.create`                          |
+| Eliminar versión de dataset             | `dataset_versions.delete`                          |
+| Modelos vinculados al dataset           | `model_versions.view`                              |
+| Enlace al modelo vinculado              | `models.view`                                      |
+| Registrar modelo                        | `models.create`                                    |
+| Editar modelo                           | `models.update`                                    |
+| Eliminar modelo                         | `models.delete`                                    |
+| Historial de versiones del modelo       | `model_versions.view`                              |
+| Nueva versión de modelo                 | Los mismos permisos que `/models/:id/versions/new` |
+| Eliminar versión de modelo              | `model_versions.delete`                            |
+| Enlace al dataset usado por una versión | `datasets.view`                                    |
+| Creación rápida de etiquetas            | `catalogs.create_inline`                           |
 
 ## Prueba de integración Sprint 0
 
@@ -273,12 +312,16 @@ El procedimiento detallado está disponible en [docs/integracion-sprint-0.md](do
 src/app/
 ├── core/
 │   ├── auth/
-│   └── layout/
-│       ├── app-layout/
-│       ├── sidebar/
-│       └── navbar/
+│   ├── layout/
+│   │   ├── app-layout/
+│   │   ├── sidebar/
+│   │   └── navbar/
+│   └── navigation/
 ├── shared/
-│   ├── pages/module-placeholder/
+│   ├── directives/
+│   ├── pages/
+│   │   ├── module-placeholder/
+│   │   └── no-access/
 │   ├── pipes/file-size/
 │   └── ui/
 │       ├── badge/

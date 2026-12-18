@@ -9,6 +9,8 @@ export interface AuthUser {
   email: string;
   role: string;
   dept: string;
+  is_superuser: boolean;
+  permissions: string[];
 }
 
 export interface LoginResponse {

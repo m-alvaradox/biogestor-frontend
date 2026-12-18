@@ -11,6 +11,8 @@ const MOCK_USER: AuthUser = {
   email: 'ana.lima@example.com',
   role: 'administrator',
   dept: 'Investigación',
+  is_superuser: false,
+  permissions: ['datasets.view', 'models.create'],
 };
 
 const CREDENTIALS = {
@@ -146,6 +148,27 @@ describe('AuthService', () => {
 
     expect(receivedErrors[0]?.status).toBe(500);
     expect(service.isAuthenticated()).toBe(false);
+  });
+
+  it('no debe conceder permisos sin una sesión', () => {
+    expect(service.allows('datasets.view')).toBe(false);
+  });
+
+  it('debe aplicar los permisos efectivos del usuario autenticado', () => {
+    authenticate();
+
+    expect(service.allows('datasets.view')).toBe(true);
+    expect(service.allows('datasets.delete')).toBe(false);
+    expect(service.allows(['datasets.view', 'models.create'])).toBe(true);
+    expect(service.allows(['datasets.delete', 'models.create'])).toBe(false);
+    expect(service.allows('superuser')).toBe(false);
+  });
+
+  it('debe retirar los permisos al limpiar la sesión', () => {
+    authenticate();
+    service.clearSession();
+
+    expect(service.allows('datasets.view')).toBe(false);
   });
 
   it('debe limpiar el estado de autenticación', () => {

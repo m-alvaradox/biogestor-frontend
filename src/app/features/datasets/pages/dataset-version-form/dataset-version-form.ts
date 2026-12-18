@@ -25,7 +25,8 @@ export class DatasetVersionForm implements OnInit {
   private readonly fb = inject(NonNullableFormBuilder);
 
   readonly id = input.required<string>();
-  readonly canRegister = inject(AuthService).canRegisterDatasetVersions;
+  private readonly authService = inject(AuthService);
+  readonly canRegister = computed(() => this.authService.allows('dataset_versions.create'));
   readonly cancelLink = computed(() => ['/datasets', this.id()]);
   readonly dataset = signal<DatasetDetail | null>(null);
   readonly loading = signal(true);

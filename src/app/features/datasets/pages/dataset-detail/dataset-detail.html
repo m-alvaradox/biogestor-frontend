@@ -30,8 +30,21 @@
       </div>
 
       <div class="header-actions">
-        <a [routerLink]="['/datasets', dataset.id, 'edit']" class="btn-secondary">Editar</a>
-        <button type="button" class="btn-danger" (click)="askDelete()">Eliminar</button>
+        <a
+          *appHasPermission="'datasets.update'"
+          [routerLink]="['/datasets', dataset.id, 'edit']"
+          class="btn-secondary"
+        >
+          Editar
+        </a>
+        <button
+          *appHasPermission="'datasets.delete'"
+          type="button"
+          class="btn-danger"
+          (click)="askDelete()"
+        >
+          Eliminar
+        </button>
       </div>
     </header>
 
@@ -92,11 +105,13 @@
 
     <section class="card list-card" aria-labelledby="versions-title">
       <h2 id="versions-title">Historial de versiones</h2>
-      @if (canRegisterDatasetVersions()) {
-        <a class="btn-secondary" [routerLink]="['/datasets', dataset.id, 'versions', 'new']">
-          Nueva versión
-        </a>
-      }
+      <a
+        *appHasPermission="'dataset_versions.create'"
+        class="btn-secondary"
+        [routerLink]="['/datasets', dataset.id, 'versions', 'new']"
+      >
+        Nueva versión
+      </a>
 
       @if (versionDeleteSuccess()) {
         <p class="success-message" role="status">{{ versionDeleteSuccess() }}</p>
@@ -172,7 +187,9 @@
         </div>
       }
 
-      @if (versionsLoading()) {
+      @if (!canViewVersions()) {
+        <p class="muted list-state">Tu perfil no permite consultar el historial de versiones.</p>
+      } @else if (versionsLoading()) {
         <p class="muted list-state">Cargando versiones...</p>
       } @else if (versionsError()) {
         <div class="list-state">
@@ -214,9 +231,13 @@
               @for (linked of linkedModels(); track linked.id) {
                 <tr>
                   <td>
-                    <a [routerLink]="['/models', linked.model.id]" class="model-link">
+                    @if (canOpenModels()) {
+                      <a [routerLink]="['/models', linked.model.id]" class="model-link">
+                        {{ linked.model.name }}
+                      </a>
+                    } @else {
                       {{ linked.model.name }}
-                    </a>
+                    }
                   </td>
                   <td>
                     <span class="version-chip">{{ versionLabel(linked) }}</span>
@@ -236,7 +257,9 @@
         </div>
       }
 
-      @if (linkedLoading()) {
+      @if (!canViewLinkedModels()) {
+        <p class="muted list-state">Tu perfil no permite consultar los modelos vinculados.</p>
+      } @else if (linkedLoading()) {
         <p class="muted list-state">Cargando modelos vinculados...</p>
       } @else if (linkedUnavailable()) {
         <p class="muted list-state">Los modelos vinculados todavía no están disponibles.</p>

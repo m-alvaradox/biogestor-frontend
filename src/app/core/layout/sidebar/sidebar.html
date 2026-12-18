@@ -4,7 +4,7 @@
   </div>
 
   <nav class="sidebar-nav" aria-label="Navegación principal">
-    @for (item of navigationItems; track item.route) {
+    @for (item of navigationItems(); track item.route) {
       <a
         [routerLink]="item.route"
         routerLinkActive="active"

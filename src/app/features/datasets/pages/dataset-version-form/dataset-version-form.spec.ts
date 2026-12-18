@@ -4,24 +4,31 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { AuthService } from '../../../../core/auth/auth.service';
+import { PermissionRequirement, userAllows } from '../../../../core/auth/permissions';
 import { DatasetVersionForm } from './dataset-version-form';
 
 describe('DatasetVersionForm', () => {
-  const canRegisterDatasetVersions = signal(true);
+  const granted = signal<string[]>(['dataset_versions.create']);
   const versionsUrl = '/api/v1/datasets/42/versions/';
   let fixture: ComponentFixture<DatasetVersionForm>;
   let http: HttpTestingController;
   let router: Router;
 
   beforeEach(async () => {
-    canRegisterDatasetVersions.set(true);
+    granted.set(['dataset_versions.create']);
     await TestBed.configureTestingModule({
       imports: [DatasetVersionForm],
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
         provideRouter([]),
-        { provide: AuthService, useValue: { canRegisterDatasetVersions } },
+        {
+          provide: AuthService,
+          useValue: {
+            allows: (requirement: PermissionRequirement) =>
+              userAllows({ is_superuser: false, permissions: granted() }, requirement),
+          },
+        },
       ],
     }).compileComponents();
     fixture = TestBed.createComponent(DatasetVersionForm);
@@ -98,7 +105,7 @@ describe('DatasetVersionForm', () => {
   });
 
   it('does not offer version registration without permission', () => {
-    canRegisterDatasetVersions.set(false);
+    granted.set([]);
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('form')).toBeNull();
