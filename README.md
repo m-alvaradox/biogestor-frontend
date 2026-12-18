@@ -55,6 +55,7 @@ El archivo `proxy.conf.json` redirige las solicitudes `/api/**` al backend en `h
 | `/models/:id`                         | Detalle de un modelo                                              |
 | `/models/:id/edit`                    | Edición de un modelo                                              |
 | `/models/:id/versions/new`            | Registro de una versión de modelo                                 |
+| `/models/:id/metrics`                 | Métricas de un modelo (provisional)                               |
 | `/integrations`                       | Prueba de integración del Sprint 0 (`/integration` redirige aquí) |
 | `/experiments`, `/users`, `/settings` | Módulos provisionales                                             |
 
@@ -277,6 +278,7 @@ Angular aplica los permisos efectivos que devuelven `POST /api/v1/auth/login/` y
 | `/models/new`                | `models.view` y `models.create`                                                   |
 | `/models/:id/edit`           | `models.view` y `models.update`                                                   |
 | `/models/:id/versions/new`   | `models.view`, `model_versions.create`, `datasets.view` y `dataset_versions.view` |
+| `/models/:id/metrics`        | `models.view` y `metric_definitions.view`                                         |
 | `/experiments`               | `experiments.view`                                                                |
 | `/integrations`              | `integrations.view`                                                               |
 | `/users`, `/settings`        | Superusuario                                                                      |
@@ -297,6 +299,7 @@ Angular aplica los permisos efectivos que devuelven `POST /api/v1/auth/login/` y
 | Historial de versiones del modelo       | `model_versions.view`                              |
 | Nueva versión de modelo                 | Los mismos permisos que `/models/:id/versions/new` |
 | Eliminar versión de modelo              | `model_versions.delete`                            |
+| Enlace a las métricas del modelo        | `models.view` y `metric_definitions.view`          |
 | Enlace al dataset usado por una versión | `datasets.view`                                    |
 | Creación rápida de etiquetas            | `catalogs.create_inline`                           |
 

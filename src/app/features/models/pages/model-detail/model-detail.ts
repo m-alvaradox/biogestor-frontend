@@ -15,7 +15,7 @@ import {
 } from '../../models/ml-model-labels';
 import { MlModelService, loadErrorMessage } from '../../services/ml-model';
 import { AuthService } from '../../../../core/auth/auth.service';
-import { MODEL_VERSION_FORM } from '../../../../core/auth/permissions';
+import { MODEL_METRICS, MODEL_VERSION_FORM } from '../../../../core/auth/permissions';
 import { ExternalReference } from '../../../../shared/ui/external-reference/external-reference';
 import { ConfirmDialog } from '../../../../shared/ui/confirm-dialog/confirm-dialog';
 import { HasPermission } from '../../../../shared/directives/has-permission';
@@ -77,6 +77,7 @@ export class ModelDetail implements OnInit {
   readonly canOpenDatasets = computed(() => this.authService.allows('datasets.view'));
   readonly canDeleteVersions = computed(() => this.authService.allows('model_versions.delete'));
   readonly modelVersionForm = MODEL_VERSION_FORM;
+  readonly modelMetrics = MODEL_METRICS;
 
   ngOnInit(): void {
     this.load();

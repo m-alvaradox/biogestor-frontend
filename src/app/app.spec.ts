@@ -136,6 +136,7 @@ describe('App', () => {
       ['/models/new', '/datasets'],
       ['/models/6f1c2a4e-8b1d-4c3a-9e2f-1a2b3c4d5e6f/edit', '/datasets'],
       ['/models/6f1c2a4e-8b1d-4c3a-9e2f-1a2b3c4d5e6f/versions/new', '/datasets'],
+      ['/models/6f1c2a4e-8b1d-4c3a-9e2f-1a2b3c4d5e6f/metrics', '/datasets'],
       ['/dashboard', '/datasets'],
       ['/integrations', '/datasets'],
       ['/experiments', '/datasets'],
@@ -156,6 +157,19 @@ describe('App', () => {
 
       expect(TestBed.inject(Router).url).toBe('/datasets/new');
       expect(harness.routeNativeElement?.querySelector('form')).not.toBeNull();
+    });
+
+    it('should open the model metrics with permission to view metric definitions', async () => {
+      signInWith(['models.view', 'metric_definitions.view']);
+
+      const harness = await RouterTestingHarness.create(
+        '/models/6f1c2a4e-8b1d-4c3a-9e2f-1a2b3c4d5e6f/metrics',
+      );
+
+      expect(TestBed.inject(Router).url).toBe(
+        '/models/6f1c2a4e-8b1d-4c3a-9e2f-1a2b3c4d5e6f/metrics',
+      );
+      expect(harness.routeNativeElement?.textContent).toContain('Métricas');
     });
 
     it('should require viewing the module to open its forms', async () => {

@@ -242,6 +242,18 @@ describe('ModelDetail', () => {
     expect(fixture.nativeElement.textContent).not.toContain('Acciones');
   });
 
+  it('should link to the metrics only with permission to view metric definitions', () => {
+    respondModel();
+    respondVersions(versionPage(null, []));
+
+    expect(link('Métricas')).toBeUndefined();
+
+    granted.set([...VIEWER, 'metric_definitions.view']);
+    fixture.detectChanges();
+
+    expect(link('Métricas')?.getAttribute('href')).toBe(`/models/${MODEL_ID}/metrics`);
+  });
+
   it('should not request the history without permission to view versions', () => {
     granted.set(['models.view', 'datasets.view']);
     respondModel();

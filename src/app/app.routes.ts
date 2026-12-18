@@ -2,7 +2,7 @@ import { Routes } from '@angular/router';
 
 import { authGuard } from './core/auth/auth.guard';
 import { landingGuard, permissionGuard } from './core/auth/permission.guard';
-import { MODEL_VERSION_FORM, SUPERUSER } from './core/auth/permissions';
+import { MODEL_METRICS, MODEL_VERSION_FORM, SUPERUSER } from './core/auth/permissions';
 
 export const routes: Routes = [
   {
@@ -108,6 +108,15 @@ export const routes: Routes = [
         data: { permission: 'models.view' },
         loadComponent: () =>
           import('./features/models/pages/model-detail/model-detail').then((m) => m.ModelDetail),
+      },
+      {
+        path: 'models/:id/metrics',
+        canActivate: [permissionGuard],
+        data: { permission: MODEL_METRICS, title: 'Métricas' },
+        loadComponent: () =>
+          import('./shared/pages/module-placeholder/module-placeholder').then(
+            (m) => m.ModulePlaceholder,
+          ),
       },
       {
         path: 'experiments',

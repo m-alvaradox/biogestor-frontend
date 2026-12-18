@@ -33,6 +33,13 @@
         >
           Editar modelo
         </a>
+        <a
+          *appHasPermission="modelMetrics"
+          [routerLink]="['/models', model.id, 'metrics']"
+          class="btn-secondary"
+        >
+          Métricas
+        </a>
         <button
           *appHasPermission="'models.delete'"
           type="button"
