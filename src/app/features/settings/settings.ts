@@ -4,9 +4,9 @@ import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { catchError, finalize, forkJoin, map, of, startWith, switchMap } from 'rxjs';
 
-import { ACCESS } from '../../core/auth/access-policy';
 import { AuthService } from '../../core/auth/auth.service';
-import { CanAccess } from '../../core/auth/can-access.directive';
+import { SUPERUSER } from '../../core/auth/permissions';
+import { HasPermission } from '../../shared/directives/has-permission';
 import { ConfirmDialog } from '../../shared/ui/confirm-dialog/confirm-dialog';
 import { readFormProblem } from '../../shared/utils/form-problem';
 import { CATEGORIES, Category, Label, Organization, SettingsApi } from './settings-api';
@@ -19,7 +19,7 @@ function errorMessage(error: unknown, fallback: string): string {
 
 @Component({
   selector: 'app-settings',
-  imports: [ReactiveFormsModule, CanAccess, ConfirmDialog],
+  imports: [ReactiveFormsModule, HasPermission, ConfirmDialog],
   templateUrl: './settings.html',
   styleUrl: './settings.scss',
 })
@@ -29,7 +29,7 @@ export class Settings {
   private readonly destroy = inject(DestroyRef);
   private readonly forms = inject(FormBuilder).nonNullable;
 
-  readonly admin = ACCESS.admin;
+  readonly admin = SUPERUSER;
   readonly categories = Object.entries(CATEGORIES);
   readonly category = signal<Category>('dataset_type');
   readonly parent = signal('');

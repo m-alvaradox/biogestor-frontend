@@ -6,7 +6,7 @@
       <p role="status">Cargando organización…</p>
     } @else if (organization(); as current) {
       <p class="muted">Nombre actual: {{ current.name }}</p>
-      <form *appCanAccess="admin" [formGroup]="organizationForm" (ngSubmit)="saveOrganization()">
+      <form *appHasPermission="admin" [formGroup]="organizationForm" (ngSubmit)="saveOrganization()">
         <fieldset [disabled]="organizationSaving()">
           <label for="organization-name">Nombre de la organización</label>
           <div class="inline">
@@ -76,7 +76,7 @@
     </fieldset>
 
     <button
-      *appCanAccess="admin"
+      *appHasPermission="admin"
       class="primary"
       type="button"
       (click)="openEditor()"
@@ -112,7 +112,7 @@
               }
               <th scope="col">Estado</th>
               <th scope="col">Orden</th>
-              <th *appCanAccess="admin" scope="col">Acciones</th>
+              <th *appHasPermission="admin" scope="col">Acciones</th>
             </tr>
           </thead>
           <tbody>
@@ -128,7 +128,7 @@
                   }}</span>
                 </td>
                 <td>{{ label.sort_order }}</td>
-                <td *appCanAccess="admin">
+                <td *appHasPermission="admin">
                   <div class="inline">
                     <button
                       type="button"
@@ -156,7 +156,7 @@
       </div>
     }
 
-    <ng-container *appCanAccess="admin">
+    <ng-container *appHasPermission="admin">
       @if (editorOpen()) {
         <form class="editor" [formGroup]="labelForm" (ngSubmit)="saveLabel()">
           <h3>{{ editing() ? 'Editar etiqueta' : 'Nueva etiqueta' }}</h3>
