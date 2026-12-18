@@ -57,7 +57,8 @@ El archivo `proxy.conf.json` redirige las solicitudes `/api/**` al backend en `h
 | `/models/:id/versions/new`            | Registro de una versión de modelo                                 |
 | `/models/:id/metrics`                 | Métricas de un modelo (provisional)                               |
 | `/integrations`                       | Prueba de integración del Sprint 0 (`/integration` redirige aquí) |
-| `/experiments`, `/users`, `/settings` | Módulos provisionales                                             |
+| `/settings`                           | Configuración de la organización y catálogos de etiquetas         |
+| `/experiments`, `/users`              | Módulos provisionales                                             |
 
 La ruta `/` y las rutas desconocidas abren el primer módulo permitido para el perfil (normalmente `/dashboard`). Cada ruta exige un permiso; ver [Permisos en la interfaz](#permisos-en-la-interfaz).
 
